@@ -38,7 +38,9 @@ bash web/build.sh
 bash web/smoke-test.sh
 ```
 
-See `docs/RUST_GUIDE.md` for deeper Rust onboarding.
+See the [development guide](../docs/DEVELOPMENT.md) for build and test workflows.
+For documentation changes, follow the [writing guide](../docs/WRITING_GUIDE.md)
+and use the [project glossary](../docs/GLOSSARY.md).
 
 ## Project conventions
 - Rust edition: 2024

@@ -2,37 +2,43 @@
 
 ## Prerequisites
 
-- **Rust**: 1.85.0+ (Required for Edition 2024)
-- **Cargo**: Standard installation
-- **Optional**: `wasm-pack`, `wasm-bindgen-cli` (for web builds), `maturin` (for Python bindings)
+- Rust 1.85.0 or later, with Cargo (required for Edition 2024).
+- For web builds: `wasm-pack` and `wasm-bindgen-cli`.
+- For Python bindings: `maturin`.
+
+For documentation changes, follow the [writing guide](WRITING_GUIDE.md).
+The [glossary](GLOSSARY.md) defines shared project terms.
 
 ## Main Commands
 
-The root workspace defines `default-members` for day-to-day Rust work. Use explicit `--workspace` commands when you want every crate, including binding crates.
+The root workspace defines `default-members` for routine Rust work.
+To include every crate, including bindings, use commands with `--workspace`.
 
 | Command | Description |
 |---------|-------------|
 | `cargo build --workspace` | Build all crates |
 | `cargo test --workspace -q` | Run all unit and integration tests |
-| `cargo fmt --all --check` | Formatting check |
-| `cargo clippy --workspace --all-targets -- -D warnings` | Strict lint gate |
-| `cargo test -p varnavinyas-parikshak --test corpus_snapshot -q` | Checker corpus snapshot parity gate |
-| `cargo deny check advisories bans licenses sources` | Dependency/license/advisory checks |
+| `cargo fmt --all --check` | Check Rust formatting |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Check all targets; treat warnings as failures |
+| `cargo test -p varnavinyas-parikshak --test corpus_snapshot -q` | Compare checker output with stored corpus snapshots |
+| `cargo deny check advisories bans licenses sources` | Check dependencies, licenses, and security advisories |
 | `bash web/build.sh` | Build `web/pkg` from WASM bindings |
-| `bash web/package-artifact.sh` | Build downstream browser artifact package |
-| `bash web/smoke-test.sh` | Check web static/WASM asset consistency |
+| `bash web/package-artifact.sh` | Package the browser API for other applications |
+| `bash web/smoke-test.sh` | Check web files and WASM assets |
 | `node web/test-artifact.mjs` | Exercise the packaged browser API and origin presentation (Node 22+) |
 | `bash crates/bindings-python/smoke-test.sh` | Exercise an installed Python wheel; select its environment with `PYTHON` |
 
 ### Cargo Aliases
-Check `.cargo/config.toml` for shortcuts:
+
+These shortcuts are defined in `.cargo/config.toml`:
+
 - `cargo t` -> Run tests
 - `cargo c` -> Run clippy
 - `cargo f` -> Run format
 
 ## Focused Test Commands
 
-Use these when working on a specific layer instead of the whole workspace:
+Use these commands to test the layer you changed:
 
 - `cargo test -p varnavinyas-prakriya --tests -q`
 - `cargo test -p varnavinyas-parikshak -q`
@@ -40,7 +46,7 @@ Use these when working on a specific layer instead of the whole workspace:
 - `cargo test -p varnavinyas-eval --tests -- --nocapture`
 - `cargo test -p varnavinyas-eval --test grammar_eval -q`
 
-## Typical Dev Loop
+## Development Sequence
 
 ```mermaid
 flowchart TD
@@ -56,31 +62,52 @@ flowchart TD
 
 ## Testing Strategy
 
-We rely on a multi-layered testing approach to ensure linguistic correctness.
+Tests cover individual functions, interactions between crates, and linguistic behavior.
 
 ### 1. Unit Tests
-Located in `src/` of each crate. Test individual functions and corner cases.
+
+Unit tests live in each crate's `src/` directory. They check individual functions and corner cases.
 
 ### 2. Integration Tests
-Located in `tests/` of each crate. Verify cross-module interactions (e.g., `parikshak` using `kosha`).
+
+Integration tests live in each crate's `tests/` directory.
+They check interactions between modules, such as `parikshak` using `kosha`.
 
 ### 3. Gold Dataset Tests
-**Critical for Linguistic Integrity.**
-We maintain a canonical "Gold" dataset in `docs/tests/gold.toml`.
-*   **Rule**: ALL entries in `gold.toml` must pass.
-*   **Run**: `cargo test -p varnavinyas-parikshak gold_incorrect_forms_detected -- --nocapture`.
+
+`docs/tests/gold.toml` is the canonical correction dataset. All entries must pass.
+
+Run the incorrect-form detection test:
+
+```bash
+cargo test -p varnavinyas-parikshak gold_incorrect_forms_detected -- --nocapture
+```
 
 ### 4. Corpus Snapshot Tests
 
 `crates/parikshak/tests/corpus_snapshot.rs` records full checker diagnostic
-output for fixed corpora, including the grammar-pass variant. Use it when
-changing tokenization, pass ordering, arbitration, or broad fallback behavior.
+output for fixed corpora, including the grammar-pass variant.
+When changing tokenization, pass ordering, arbitration, or broad fallback behavior, run:
 
-*   **Run**: `cargo test -p varnavinyas-parikshak --test corpus_snapshot -q`.
-*   **Update intentionally**: inspect the diff, then run `VARNAVINYAS_UPDATE_CORPUS_SNAPSHOT=1 cargo test -p varnavinyas-parikshak --test corpus_snapshot -q`.
+```bash
+cargo test -p varnavinyas-parikshak --test corpus_snapshot -q
+```
+
+If an intended behavior change requires new snapshots:
+
+1. Refresh the snapshots with the command below.
+2. Review the generated diff line by line.
+3. Keep only changes that match the intended behavior.
+4. Run the snapshot test again without the update variable.
+
+```bash
+VARNAVINYAS_UPDATE_CORPUS_SNAPSHOT=1 cargo test -p varnavinyas-parikshak --test corpus_snapshot -q
+```
 
 ### 5. Property-Based Tests
+
 We use `proptest` to verify invariants, such as:
+
 - `transliterate(transliterate(x)) == x` (Round-trip)
 - `normalize(normalize(x)) == normalize(x)` (Idempotence)
 
@@ -98,26 +125,32 @@ web/smoke-test.sh
 bash web/package-artifact.sh
 ```
 
-- `web/js/rules-data.js` is the source of truth for rule-to-category mapping in the browser UI.
-- Keep diagnostics keyed by stable `category_code`, not display labels.
-- `web/package-artifact.sh` is the supported handoff for downstream browser/extension clients.
+- `web/js/rules-data.js` defines the rule-to-category mapping in the browser UI.
+- Use stable `category_code` values as diagnostic keys.
+- Use `web/package-artifact.sh` to package the API for browser and extension clients.
 - Browser artifact releases are published from tags matching `browser-artifact-v*`.
-- Downstream consumers should fetch published browser artifacts from GitHub Releases, not from this repo layout.
-- In sandbox-restricted environments, `web/smoke-test.sh` may skip HTTP-serving checks. Treat that as expected when the static asset checks still pass.
+- Download published browser artifacts from GitHub Releases.
+- In restricted sandboxes, `web/smoke-test.sh` may skip HTTP-serving checks.
+  A skip is expected if the static asset checks pass.
 
 ### Publishing Browser Artifacts
 
-Website deployment and downstream artifact publication are separate:
+The website and browser API package have separate release workflows:
 
 - A push to `main` triggers `.github/workflows/pages.yml`, which rebuilds and
   deploys the full web app.
 - A `browser-artifact-v*` tag triggers
   `.github/workflows/release-browser-artifact.yml`, which rebuilds and uploads a
-  versioned WASM ZIP to GitHub Releases. The ZIP does not contain the web UI.
+  versioned WASM ZIP to a draft GitHub release. The ZIP does not contain the web UI.
 
-Before publishing, commit the source, run the relevant tests and dependency
-gate, and verify that downstream clients handle any new result values. Build a
-local candidate with an explicit version, for example:
+Before building a release candidate:
+
+1. Commit the source changes.
+2. Run the tests for the changed components.
+3. Run `cargo deny check advisories bans licenses sources`.
+4. Verify that client applications handle any new result values.
+
+Build and inspect a local candidate with an explicit version:
 
 ```bash
 ARTIFACT_VERSION=v0.1.5-rc.1 bash web/package-artifact.sh
@@ -126,22 +159,44 @@ node web/test-artifact.mjs
 unzip -l web/dist/varnavinyas-browser-artifact-v0.1.5-rc.1.zip
 ```
 
-Check the packaged manifest and `build-info.json` against the intended Git
-revision. The packager rebuilds by default; `REFRESH_WEB_WASM=0` is only for
-deliberate reuse of a verified build. Generated assets remain untracked.
+Compare `git_sha` in the packaged manifest and `build-info.json` with the intended Git commit.
+The packager rebuilds by default. To reuse a verified build deliberately, set `REFRESH_WEB_WASM=0`.
+Generated assets remain untracked.
 
-After the candidate is accepted and the chosen version is unused, push the
-source and its `browser-artifact-v<version>` tag, then verify the release
-workflow and uploaded asset. Local packaging alone neither deploys the site
-nor uploads a release. Use a new version for changed contents rather than
-replacing an existing release asset.
+After the candidate is accepted:
 
-## CI
+1. Confirm that the chosen version is unused.
+2. Push the source commit.
+3. Push its `browser-artifact-v<version>` tag.
+4. Wait for the release workflow to pass.
+5. Verify the uploaded ZIP and its manifest.
+6. Publish the draft release.
 
-Python, CLI, iOS, and Android release workflows create draft releases. For a
-coordinated set, point all four new tags at the same commit, wait for all build
-and evaluation jobs, verify manifests/fixture checksums, then publish the drafts
-together. Do not move a tag after its release is published.
+Local packaging creates files only. The push to `main` deploys the website; the tag push creates the draft artifact release.
+For changed package contents, use a new version. Keep published tags and release assets unchanged.
+
+### Coordinated Artifact Releases
+
+Python, CLI, iOS, and Android workflows also create draft releases.
+To release a coordinated set:
+
+1. Point all new release tags at the same source commit.
+2. Push each tag separately.
+3. Wait for all build and evaluation jobs to pass.
+4. Confirm that `source_commit` matches across native package manifests.
+5. If including a browser package, confirm that its `git_sha` matches the native `source_commit`.
+6. Confirm that `fixtures.sha256` and `origin_fixtures.sha256` match across native package manifests.
+7. Verify the uploaded package files against their manifest checksums.
+8. Publish the verified draft releases together.
+
+GitHub does not create tag-push events when more than three tags are pushed at once.
+See the [GitHub push-event documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push).
+Keep published tags unchanged.
+
+## Continuous Integration (CI)
+
+Rust build, test, and lint jobs use Rust 1.85.0.
+To reproduce a CI result, use that toolchain.
 
 The GitHub Actions pipeline enforces:
 
@@ -151,6 +206,6 @@ The GitHub Actions pipeline enforces:
 4. web and browser-artifact packaging checks where configured
 5. installed Python wheel import and API checks on Python 3.10
 
-Use a current `cargo-deny` when refreshing the advisory database. Older
-versions may fail to parse newer CVSS formats before checking dependencies;
-that is a tool failure, not a successful dependency audit.
+When refreshing the advisory database, use a current `cargo-deny`.
+Older versions may fail to parse newer CVSS formats before checking dependencies.
+If parsing fails, update the tool and repeat the audit. A parser failure does not establish that dependencies passed.
