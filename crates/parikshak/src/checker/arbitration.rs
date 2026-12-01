@@ -1,14 +1,15 @@
-use varnavinyas_prakriya::{DiagnosticKind, Rule};
+use varnavinyas_prakriya::DiagnosticKind;
 
 use crate::diagnostic::{Diagnostic, DiagnosticReason};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DiagnosticPass {
+pub(super) enum DiagnosticPass {
     Word,
     Tiryak,
     Padayog,
     Context,
     Style,
+    #[cfg_attr(not(feature = "grammar-pass"), allow(dead_code))]
     Grammar,
     Punctuation,
 }
@@ -27,6 +28,55 @@ impl DiagnosticPass {
     }
 }
 
+/// Collects text-pipeline diagnostics alongside their producing pass so overlap
+/// arbitration uses explicit pass identity rather than parsing rule strings.
+pub(super) struct PassCollector {
+    diagnostics: Vec<Diagnostic>,
+    passes: Vec<DiagnosticPass>,
+}
+
+impl PassCollector {
+    pub(super) fn new() -> Self {
+        Self {
+            diagnostics: Vec::new(),
+            passes: Vec::new(),
+        }
+    }
+
+    pub(super) fn push(&mut self, pass: DiagnosticPass, diagnostic: Diagnostic) {
+        self.diagnostics.push(diagnostic);
+        self.passes.push(pass);
+    }
+
+    pub(super) fn extend_pass(
+        &mut self,
+        pass: DiagnosticPass,
+        iter: impl IntoIterator<Item = Diagnostic>,
+    ) {
+        for diagnostic in iter {
+            self.push(pass, diagnostic);
+        }
+    }
+
+    pub(super) fn run_pass(&mut self, pass: DiagnosticPass, f: impl FnOnce(&mut Vec<Diagnostic>)) {
+        let before = self.diagnostics.len();
+        f(&mut self.diagnostics);
+        debug_assert!(
+            self.diagnostics.len() >= before,
+            "checker passes must not shrink the shared diagnostics buffer"
+        );
+        self.passes.resize(self.diagnostics.len(), pass);
+    }
+
+    pub(super) fn resolve_overlaps(&mut self) {
+        resolve_tagged_overlaps(&mut self.diagnostics, &mut self.passes);
+    }
+
+    pub(super) fn into_diagnostics(self) -> Vec<Diagnostic> {
+        self.diagnostics
+    }
+}
+
 use crate::DiagnosticEvidence as Specificity;
 
 #[derive(Debug, Clone, Copy)]
@@ -37,10 +87,10 @@ struct Candidate<'a> {
 }
 
 impl<'a> Candidate<'a> {
-    fn new(diagnostic: &'a Diagnostic) -> Self {
+    fn new(diagnostic: &'a Diagnostic, pass: DiagnosticPass) -> Self {
         Self {
             diagnostic,
-            pass: infer_pass(diagnostic),
+            pass,
             specificity: diagnostic.evidence,
         }
     }
@@ -59,12 +109,13 @@ impl<'a> Candidate<'a> {
     }
 }
 
-pub(super) fn resolve_diagnostic_overlaps(diagnostics: &mut Vec<Diagnostic>) {
-    resolve_padayog_overlaps(diagnostics);
-    merge_same_replacement_diagnostics(diagnostics);
+fn resolve_tagged_overlaps(diagnostics: &mut Vec<Diagnostic>, passes: &mut Vec<DiagnosticPass>) {
+    debug_assert_eq!(diagnostics.len(), passes.len());
+    resolve_padayog_overlaps(diagnostics, passes);
+    merge_same_replacement_diagnostics(diagnostics, passes);
 }
 
-fn resolve_padayog_overlaps(diagnostics: &mut Vec<Diagnostic>) {
+fn resolve_padayog_overlaps(diagnostics: &mut Vec<Diagnostic>, passes: &mut Vec<DiagnosticPass>) {
     let mut remove = vec![false; diagnostics.len()];
 
     for i in 0..diagnostics.len() {
@@ -76,8 +127,8 @@ fn resolve_padayog_overlaps(diagnostics: &mut Vec<Diagnostic>) {
                 continue;
             }
 
-            let left = Candidate::new(&diagnostics[i]);
-            let right = Candidate::new(&diagnostics[j]);
+            let left = Candidate::new(&diagnostics[i], passes[i]);
+            let right = Candidate::new(&diagnostics[j], passes[j]);
             let Some(winner) = padayog_overlap_winner(left, right) else {
                 continue;
             };
@@ -92,11 +143,12 @@ fn resolve_padayog_overlaps(diagnostics: &mut Vec<Diagnostic>) {
     }
 
     retain_by_remove_mask(diagnostics, &remove);
+    retain_by_remove_mask(passes, &remove);
 }
 
-fn retain_by_remove_mask(diagnostics: &mut Vec<Diagnostic>, remove: &[bool]) {
+fn retain_by_remove_mask<T>(items: &mut Vec<T>, remove: &[bool]) {
     let mut idx = 0;
-    diagnostics.retain(|_| {
+    items.retain(|_| {
         let keep = !remove[idx];
         idx += 1;
         keep
@@ -197,30 +249,12 @@ pub(super) fn overlaps_existing_span(
 ) -> bool {
     diagnostics
         .iter()
-        .filter(|diagnostic| blocks_overlapping_candidate(Candidate::new(diagnostic)))
+        .filter(|diagnostic| blocks_overlapping_candidate(diagnostic))
         .any(|diagnostic| diagnostic.span.0 < candidate.1 && candidate.0 < diagnostic.span.1)
 }
 
-fn blocks_overlapping_candidate(candidate: Candidate<'_>) -> bool {
-    candidate.precedence_tuple().0 > kind_rank(DiagnosticKind::Ambiguous)
-}
-
-fn infer_pass(diagnostic: &Diagnostic) -> DiagnosticPass {
-    match diagnostic.rule {
-        Rule::ChihnaNiyam(_) => DiagnosticPass::Punctuation,
-        Rule::VarnaVinyasNiyam("3(घ)") => DiagnosticPass::Padayog,
-        Rule::VarnaVinyasNiyam(code) if code.contains("-context-") => DiagnosticPass::Context,
-        Rule::Vyakaran(code) if is_tiryak_rule(code) => DiagnosticPass::Tiryak,
-        Rule::Vyakaran("section4-phrase-style" | "section4-phrase-style-inferred-ko-ka") => {
-            DiagnosticPass::Style
-        }
-        Rule::Vyakaran(_) => DiagnosticPass::Grammar,
-        Rule::VarnaVinyasNiyam(_) | Rule::ShuddhaAshuddha(_) => DiagnosticPass::Word,
-    }
-}
-
-fn is_tiryak_rule(code: &str) -> bool {
-    code.starts_with("PS-Saisanik-7(") && code.ends_with("-तिर्यक्")
+fn blocks_overlapping_candidate(diagnostic: &Diagnostic) -> bool {
+    kind_rank(diagnostic.kind) > kind_rank(DiagnosticKind::Ambiguous)
 }
 
 fn kind_rank(kind: DiagnosticKind) -> u8 {
@@ -235,30 +269,44 @@ fn confidence_rank(confidence: f32) -> u16 {
     (confidence.clamp(0.0, 1.0) * 1000.0).round() as u16
 }
 
-fn merge_same_replacement_diagnostics(diagnostics: &mut Vec<Diagnostic>) {
-    let mut merged = Vec::with_capacity(diagnostics.len());
+fn merge_same_replacement_diagnostics(
+    diagnostics: &mut Vec<Diagnostic>,
+    passes: &mut Vec<DiagnosticPass>,
+) {
+    let mut merged: Vec<Diagnostic> = Vec::with_capacity(diagnostics.len());
+    let mut merged_passes: Vec<DiagnosticPass> = Vec::with_capacity(passes.len());
 
-    for diagnostic in diagnostics.drain(..) {
-        if let Some(existing) = merged
-            .iter_mut()
-            .find(|existing| has_same_replacement(existing, &diagnostic))
+    for (diagnostic, pass) in diagnostics.drain(..).zip(passes.drain(..)) {
+        if let Some(idx) = merged
+            .iter()
+            .position(|existing| has_same_replacement(existing, &diagnostic))
         {
-            merge_duplicate_into(existing, diagnostic);
+            merge_duplicate_into(&mut merged[idx], &mut merged_passes[idx], diagnostic, pass);
         } else {
             merged.push(diagnostic);
+            merged_passes.push(pass);
         }
     }
 
     *diagnostics = merged;
+    *passes = merged_passes;
 }
 
 fn has_same_replacement(left: &Diagnostic, right: &Diagnostic) -> bool {
     left.span == right.span && left.correction == right.correction
 }
 
-fn merge_duplicate_into(existing: &mut Diagnostic, duplicate: Diagnostic) {
-    if Candidate::new(&duplicate).precedence_tuple() > Candidate::new(existing).precedence_tuple() {
+fn merge_duplicate_into(
+    existing: &mut Diagnostic,
+    existing_pass: &mut DiagnosticPass,
+    duplicate: Diagnostic,
+    duplicate_pass: DiagnosticPass,
+) {
+    if Candidate::new(&duplicate, duplicate_pass).precedence_tuple()
+        > Candidate::new(existing, *existing_pass).precedence_tuple()
+    {
         let old_primary = std::mem::replace(existing, duplicate);
+        *existing_pass = duplicate_pass;
         push_primary_as_alternate(existing, &old_primary);
         for reason in old_primary.alternate_reasons {
             push_unique_reason(existing, reason);
@@ -314,6 +362,16 @@ fn same_reason(left: &DiagnosticReason, right: &DiagnosticReason) -> bool {
 mod tests {
     use super::*;
     use crate::DiagnosticCategory;
+    use varnavinyas_prakriya::Rule;
+
+    fn resolve_pairs(entries: Vec<(DiagnosticPass, Diagnostic)>) -> Vec<Diagnostic> {
+        let mut collector = PassCollector::new();
+        for (pass, diag) in entries {
+            collector.push(pass, diag);
+        }
+        collector.resolve_overlaps();
+        collector.into_diagnostics()
+    }
 
     fn diagnostic(
         span: (usize, usize),
@@ -349,22 +407,26 @@ mod tests {
 
     #[test]
     fn padayog_error_suppresses_weaker_nested_variant() {
-        let mut diagnostics = vec![
-            diagnostic(
-                (0, 12),
-                Rule::VarnaVinyasNiyam("3(घ)"),
-                DiagnosticKind::Error,
-                "padayog",
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Padayog,
+                diagnostic(
+                    (0, 12),
+                    Rule::VarnaVinyasNiyam("3(घ)"),
+                    DiagnosticKind::Error,
+                    "padayog",
+                ),
             ),
-            diagnostic(
-                (3, 9),
-                Rule::Vyakaran("section4-phrase-style"),
-                DiagnosticKind::Variant,
-                "nested",
+            (
+                DiagnosticPass::Style,
+                diagnostic(
+                    (3, 9),
+                    Rule::Vyakaran("section4-phrase-style"),
+                    DiagnosticKind::Variant,
+                    "nested",
+                ),
             ),
-        ];
-
-        resolve_diagnostic_overlaps(&mut diagnostics);
+        ]);
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].incorrect, "padayog");
@@ -372,25 +434,29 @@ mod tests {
 
     #[test]
     fn nested_word_error_beats_weaker_padayog_span() {
-        let mut diagnostics = vec![
-            diagnostic_with(
-                (0, 12),
-                Rule::VarnaVinyasNiyam("3(घ)"),
-                DiagnosticKind::Error,
-                "padayog",
-                "padayog-correct",
-                "generalized padayog explanation",
-                Vec::new(),
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Padayog,
+                diagnostic_with(
+                    (0, 12),
+                    Rule::VarnaVinyasNiyam("3(घ)"),
+                    DiagnosticKind::Error,
+                    "padayog",
+                    "padayog-correct",
+                    "generalized padayog explanation",
+                    Vec::new(),
+                ),
             ),
-            diagnostic(
-                (3, 9),
-                Rule::ShuddhaAshuddha("Section 4"),
-                DiagnosticKind::Error,
-                "nested",
+            (
+                DiagnosticPass::Word,
+                diagnostic(
+                    (3, 9),
+                    Rule::ShuddhaAshuddha("Section 4"),
+                    DiagnosticKind::Error,
+                    "nested",
+                ),
             ),
-        ];
-
-        resolve_diagnostic_overlaps(&mut diagnostics);
+        ]);
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].incorrect, "nested");
@@ -398,28 +464,32 @@ mod tests {
 
     #[test]
     fn padayog_composite_rewrite_suppresses_nested_word_error_it_subsumes() {
-        let mut diagnostics = vec![
-            diagnostic_with(
-                (0, 11),
-                Rule::VarnaVinyasNiyam("3(घ)"),
-                DiagnosticKind::Error,
-                "abc def ghi",
-                "abc dufghi",
-                "generalized padayog explanation",
-                Vec::new(),
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Padayog,
+                diagnostic_with(
+                    (0, 11),
+                    Rule::VarnaVinyasNiyam("3(घ)"),
+                    DiagnosticKind::Error,
+                    "abc def ghi",
+                    "abc dufghi",
+                    "generalized padayog explanation",
+                    Vec::new(),
+                ),
             ),
-            diagnostic_with(
-                (4, 7),
-                Rule::ShuddhaAshuddha("Section 4"),
-                DiagnosticKind::Error,
-                "def",
-                "duf",
-                "word explanation",
-                Vec::new(),
+            (
+                DiagnosticPass::Word,
+                diagnostic_with(
+                    (4, 7),
+                    Rule::ShuddhaAshuddha("Section 4"),
+                    DiagnosticKind::Error,
+                    "def",
+                    "duf",
+                    "word explanation",
+                    Vec::new(),
+                ),
             ),
-        ];
-
-        resolve_diagnostic_overlaps(&mut diagnostics);
+        ]);
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].incorrect, "abc def ghi");
@@ -427,28 +497,32 @@ mod tests {
 
     #[test]
     fn padayog_does_not_subsume_a_different_repeated_occurrence() {
-        let mut diagnostics = vec![
-            diagnostic_with(
-                (0, 7),
-                Rule::VarnaVinyasNiyam("3(घ)"),
-                DiagnosticKind::Error,
-                "bad bad",
-                "bad good",
-                "generalized padayog explanation",
-                Vec::new(),
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Padayog,
+                diagnostic_with(
+                    (0, 7),
+                    Rule::VarnaVinyasNiyam("3(घ)"),
+                    DiagnosticKind::Error,
+                    "bad bad",
+                    "bad good",
+                    "generalized padayog explanation",
+                    Vec::new(),
+                ),
             ),
-            diagnostic_with(
-                (0, 3),
-                Rule::ShuddhaAshuddha("Section 4"),
-                DiagnosticKind::Error,
-                "bad",
-                "good",
-                "word explanation",
-                Vec::new(),
+            (
+                DiagnosticPass::Word,
+                diagnostic_with(
+                    (0, 3),
+                    Rule::ShuddhaAshuddha("Section 4"),
+                    DiagnosticKind::Error,
+                    "bad",
+                    "good",
+                    "word explanation",
+                    Vec::new(),
+                ),
             ),
-        ];
-
-        resolve_diagnostic_overlaps(&mut diagnostics);
+        ]);
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].incorrect, "bad");
@@ -456,22 +530,26 @@ mod tests {
 
     #[test]
     fn same_span_word_error_beats_generalized_padayog_candidate() {
-        let mut diagnostics = vec![
-            diagnostic(
-                (0, 6),
-                Rule::VarnaVinyasNiyam("3(घ)"),
-                DiagnosticKind::Error,
-                "padayog",
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Padayog,
+                diagnostic(
+                    (0, 6),
+                    Rule::VarnaVinyasNiyam("3(घ)"),
+                    DiagnosticKind::Error,
+                    "padayog",
+                ),
             ),
-            diagnostic(
-                (0, 6),
-                Rule::ShuddhaAshuddha("Section 4"),
-                DiagnosticKind::Error,
-                "same-span",
+            (
+                DiagnosticPass::Word,
+                diagnostic(
+                    (0, 6),
+                    Rule::ShuddhaAshuddha("Section 4"),
+                    DiagnosticKind::Error,
+                    "same-span",
+                ),
             ),
-        ];
-
-        resolve_diagnostic_overlaps(&mut diagnostics);
+        ]);
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].incorrect, "same-span");
@@ -479,36 +557,41 @@ mod tests {
 
     #[test]
     fn curated_padayog_particle_split_beats_generalized_word_candidate() {
-        let mut diagnostics = vec![
-            diagnostic(
-                (20, 24),
-                Rule::ShuddhaAshuddha("Section 4"),
-                DiagnosticKind::Error,
-                "unrelated",
-            ),
-            diagnostic_with(
-                (0, 6),
-                Rule::VarnaVinyasNiyam("3(घ)"),
-                DiagnosticKind::Error,
-                "padayog",
-                "padayog-correct",
-                "शैक्षणिक व्याकरण पदवियोग (च): शब्दाश्रित निपातहरू पदवियोग गरी लेखिन्छन् ।",
-                Vec::new(),
-            ),
-            diagnostic_with(
-                (0, 6),
-                Rule::VarnaVinyasNiyam("3(क)(अ)-5"),
-                DiagnosticKind::Error,
-                "word",
-                "word-correct",
-                "x",
-                Vec::new(),
-            ),
-        ];
+        let mut padayog = diagnostic_with(
+            (0, 6),
+            Rule::VarnaVinyasNiyam("3(घ)"),
+            DiagnosticKind::Error,
+            "padayog",
+            "padayog-correct",
+            "शैक्षणिक व्याकरण पदवियोग (च): शब्दाश्रित निपातहरू पदवियोग गरी लेखिन्छन् ।",
+            Vec::new(),
+        );
+        padayog.evidence = Specificity::CuratedInventory;
 
-        diagnostics[1].evidence = Specificity::CuratedInventory;
-
-        resolve_diagnostic_overlaps(&mut diagnostics);
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Word,
+                diagnostic(
+                    (20, 24),
+                    Rule::ShuddhaAshuddha("Section 4"),
+                    DiagnosticKind::Error,
+                    "unrelated",
+                ),
+            ),
+            (DiagnosticPass::Padayog, padayog),
+            (
+                DiagnosticPass::Word,
+                diagnostic_with(
+                    (0, 6),
+                    Rule::VarnaVinyasNiyam("3(क)(अ)-5"),
+                    DiagnosticKind::Error,
+                    "word",
+                    "word-correct",
+                    "x",
+                    Vec::new(),
+                ),
+            ),
+        ]);
 
         assert_eq!(diagnostics.len(), 2);
         assert!(
@@ -527,28 +610,32 @@ mod tests {
 
     #[test]
     fn ambiguous_padayog_candidate_loses_to_same_span_error() {
-        let mut diagnostics = vec![
-            diagnostic_with(
-                (0, 6),
-                Rule::VarnaVinyasNiyam("3(घ)"),
-                DiagnosticKind::Ambiguous,
-                "padayog",
-                "padayog-correct",
-                "x",
-                Vec::new(),
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Padayog,
+                diagnostic_with(
+                    (0, 6),
+                    Rule::VarnaVinyasNiyam("3(घ)"),
+                    DiagnosticKind::Ambiguous,
+                    "padayog",
+                    "padayog-correct",
+                    "x",
+                    Vec::new(),
+                ),
             ),
-            diagnostic_with(
-                (0, 6),
-                Rule::ShuddhaAshuddha("Section 4"),
-                DiagnosticKind::Error,
-                "same-span",
-                "word-correct",
-                "x",
-                Vec::new(),
+            (
+                DiagnosticPass::Word,
+                diagnostic_with(
+                    (0, 6),
+                    Rule::ShuddhaAshuddha("Section 4"),
+                    DiagnosticKind::Error,
+                    "same-span",
+                    "word-correct",
+                    "x",
+                    Vec::new(),
+                ),
             ),
-        ];
-
-        resolve_diagnostic_overlaps(&mut diagnostics);
+        ]);
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].incorrect, "same-span");
@@ -556,28 +643,32 @@ mod tests {
 
     #[test]
     fn ambiguous_padayog_candidate_loses_to_nested_error() {
-        let mut diagnostics = vec![
-            diagnostic_with(
-                (0, 12),
-                Rule::VarnaVinyasNiyam("3(घ)"),
-                DiagnosticKind::Ambiguous,
-                "padayog",
-                "padayog-correct",
-                "x",
-                Vec::new(),
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Padayog,
+                diagnostic_with(
+                    (0, 12),
+                    Rule::VarnaVinyasNiyam("3(घ)"),
+                    DiagnosticKind::Ambiguous,
+                    "padayog",
+                    "padayog-correct",
+                    "x",
+                    Vec::new(),
+                ),
             ),
-            diagnostic_with(
-                (3, 9),
-                Rule::ShuddhaAshuddha("Section 4"),
-                DiagnosticKind::Error,
-                "nested",
-                "word-correct",
-                "x",
-                Vec::new(),
+            (
+                DiagnosticPass::Word,
+                diagnostic_with(
+                    (3, 9),
+                    Rule::ShuddhaAshuddha("Section 4"),
+                    DiagnosticKind::Error,
+                    "nested",
+                    "word-correct",
+                    "x",
+                    Vec::new(),
+                ),
             ),
-        ];
-
-        resolve_diagnostic_overlaps(&mut diagnostics);
+        ]);
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].incorrect, "nested");
@@ -585,28 +676,32 @@ mod tests {
 
     #[test]
     fn same_span_same_correction_merges_duplicate_as_alternate_reason() {
-        let mut diagnostics = vec![
-            diagnostic_with(
-                (0, 6),
-                Rule::ShuddhaAshuddha("Section 4"),
-                DiagnosticKind::Error,
-                "primary",
-                "correct",
-                "primary explanation",
-                Vec::new(),
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Word,
+                diagnostic_with(
+                    (0, 6),
+                    Rule::ShuddhaAshuddha("Section 4"),
+                    DiagnosticKind::Error,
+                    "primary",
+                    "correct",
+                    "primary explanation",
+                    Vec::new(),
+                ),
             ),
-            diagnostic_with(
-                (0, 6),
-                Rule::Vyakaran("samasa-heuristic"),
-                DiagnosticKind::Variant,
-                "duplicate",
-                "correct",
-                "secondary explanation",
-                Vec::new(),
+            (
+                DiagnosticPass::Grammar,
+                diagnostic_with(
+                    (0, 6),
+                    Rule::Vyakaran("samasa-heuristic"),
+                    DiagnosticKind::Variant,
+                    "duplicate",
+                    "correct",
+                    "secondary explanation",
+                    Vec::new(),
+                ),
             ),
-        ];
-
-        resolve_diagnostic_overlaps(&mut diagnostics);
+        ]);
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].rule, Rule::ShuddhaAshuddha("Section 4"));
@@ -623,31 +718,35 @@ mod tests {
 
     #[test]
     fn same_span_same_correction_prefers_higher_precedence_primary() {
-        let mut diagnostics = vec![
-            Diagnostic {
-                confidence: 0.55,
-                ..diagnostic_with(
-                    (0, 6),
-                    Rule::Vyakaran("samasa-heuristic"),
-                    DiagnosticKind::Variant,
-                    "weaker",
-                    "correct",
-                    "weaker explanation",
-                    Vec::new(),
-                )
-            },
-            diagnostic_with(
-                (0, 6),
-                Rule::ShuddhaAshuddha("Section 4"),
-                DiagnosticKind::Error,
-                "stronger",
-                "correct",
-                "stronger explanation",
-                Vec::new(),
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Grammar,
+                Diagnostic {
+                    confidence: 0.55,
+                    ..diagnostic_with(
+                        (0, 6),
+                        Rule::Vyakaran("samasa-heuristic"),
+                        DiagnosticKind::Variant,
+                        "weaker",
+                        "correct",
+                        "weaker explanation",
+                        Vec::new(),
+                    )
+                },
             ),
-        ];
-
-        resolve_diagnostic_overlaps(&mut diagnostics);
+            (
+                DiagnosticPass::Word,
+                diagnostic_with(
+                    (0, 6),
+                    Rule::ShuddhaAshuddha("Section 4"),
+                    DiagnosticKind::Error,
+                    "stronger",
+                    "correct",
+                    "stronger explanation",
+                    Vec::new(),
+                ),
+            ),
+        ]);
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].rule, Rule::ShuddhaAshuddha("Section 4"));
@@ -660,49 +759,49 @@ mod tests {
     }
 
     #[test]
-    fn classifies_pass_from_rule_metadata() {
-        let cases = [
-            (
-                Rule::ShuddhaAshuddha("Section 4"),
-                DiagnosticPass::Word,
-                "word",
-            ),
-            (
-                Rule::Vyakaran("PS-Saisanik-7(क)-तिर्यक्"),
-                DiagnosticPass::Tiryak,
-                "tiryak",
-            ),
-            (
-                Rule::VarnaVinyasNiyam("3(घ)"),
-                DiagnosticPass::Padayog,
-                "padayog",
-            ),
-            (
-                Rule::VarnaVinyasNiyam("3(ङ)-context-होस्"),
-                DiagnosticPass::Context,
-                "context",
-            ),
-            (
-                Rule::Vyakaran("section4-phrase-style"),
-                DiagnosticPass::Style,
-                "style",
-            ),
-            (
-                Rule::Vyakaran("samasa-heuristic"),
-                DiagnosticPass::Grammar,
-                "grammar",
-            ),
-            (
-                Rule::ChihnaNiyam("Section 5"),
-                DiagnosticPass::Punctuation,
-                "punctuation",
-            ),
+    fn pass_rank_follows_explicit_pipeline_order_regardless_of_rule_code() {
+        let ordered = [
+            DiagnosticPass::Word,
+            DiagnosticPass::Tiryak,
+            DiagnosticPass::Padayog,
+            DiagnosticPass::Context,
+            DiagnosticPass::Style,
+            DiagnosticPass::Grammar,
+            DiagnosticPass::Punctuation,
         ];
-
-        for (rule, expected, label) in cases {
-            let diag = diagnostic((0, 1), rule, DiagnosticKind::Error, label);
-            assert_eq!(Candidate::new(&diag).pass, expected, "{label}");
+        for pair in ordered.windows(2) {
+            assert!(pair[0].rank() > pair[1].rank(), "{pair:?}");
         }
+
+        // Identical rule code, kind, specificity, and confidence: explicit pass breaks ties.
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Padayog,
+                diagnostic_with(
+                    (0, 6),
+                    Rule::VarnaVinyasNiyam("custom-rule"),
+                    DiagnosticKind::Error,
+                    "word",
+                    "padayog-form",
+                    "x",
+                    Vec::new(),
+                ),
+            ),
+            (
+                DiagnosticPass::Word,
+                diagnostic_with(
+                    (0, 6),
+                    Rule::VarnaVinyasNiyam("custom-rule"),
+                    DiagnosticKind::Error,
+                    "word",
+                    "word-form",
+                    "x",
+                    Vec::new(),
+                ),
+            ),
+        ]);
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].correction, "word-form");
     }
 
     #[test]
@@ -731,8 +830,10 @@ mod tests {
                 Vec::new(),
             );
             split.evidence = Specificity::CuratedInventory;
-            let mut diagnostics = vec![split, word];
-            resolve_diagnostic_overlaps(&mut diagnostics);
+            let diagnostics = resolve_pairs(vec![
+                (DiagnosticPass::Padayog, split),
+                (DiagnosticPass::Word, word),
+            ]);
             assert_eq!(diagnostics.len(), 1);
             assert_eq!(diagnostics[0].correction, "whole-word");
         }
@@ -755,16 +856,13 @@ mod tests {
             .iter()
             .find(|diagnostic| diagnostic.incorrect == "रामनै")
             .expect("expected live nipat padayog diagnostic");
-        assert_eq!(Candidate::new(nipat).specificity, Specificity::Generalized);
+        assert_eq!(nipat.evidence, Specificity::Generalized);
 
         let institutional = diagnostics
             .iter()
             .find(|diagnostic| diagnostic.incorrect == "नेपालसरकार")
             .expect("expected live institutional padayog diagnostic");
-        assert_eq!(
-            Candidate::new(institutional).specificity,
-            Specificity::CuratedInventory
-        );
+        assert_eq!(institutional.evidence, Specificity::CuratedInventory);
     }
 
     #[test]
@@ -795,10 +893,12 @@ mod tests {
         };
 
         assert!(
-            Candidate::new(&word).precedence_tuple() > Candidate::new(&style).precedence_tuple()
+            Candidate::new(&word, DiagnosticPass::Word).precedence_tuple()
+                > Candidate::new(&style, DiagnosticPass::Style).precedence_tuple()
         );
         assert!(
-            Candidate::new(&style).precedence_tuple() > Candidate::new(&grammar).precedence_tuple()
+            Candidate::new(&style, DiagnosticPass::Style).precedence_tuple()
+                > Candidate::new(&grammar, DiagnosticPass::Grammar).precedence_tuple()
         );
     }
 }

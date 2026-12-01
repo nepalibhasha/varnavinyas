@@ -26,7 +26,7 @@ mod style_variants;
 mod tiryak;
 mod word_level;
 
-use arbitration::resolve_diagnostic_overlaps;
+use arbitration::{DiagnosticPass, PassCollector};
 use context::add_context_diagnostics;
 #[cfg(feature = "grammar-pass")]
 use grammar::add_grammar_diagnostics;
@@ -88,30 +88,34 @@ pub fn check_word(word: &str) -> Option<Diagnostic> {
 
 /// Check a single word with runtime options.
 pub fn check_word_with_options(word: &str, options: CheckOptions) -> Option<Diagnostic> {
+    check_word_tagged(word, options).map(|(diag, _)| diag)
+}
+
+fn check_word_tagged(word: &str, options: CheckOptions) -> Option<(Diagnostic, DiagnosticPass)> {
+    check_word_raw(word)
+        .map(|(diag, pass)| (apply_orthography_mode(diag, options.orthography_mode), pass))
+}
+
+fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     if let std::borrow::Cow::Owned(lookup) = varnavinyas_akshar::orthographic_lookup_form(word) {
-        return check_word_with_options(&lookup, options).map(|mut diagnostic| {
+        return check_word_raw(&lookup).map(|(mut diagnostic, pass)| {
             diagnostic.span = (0, word.len());
             diagnostic.incorrect = word.to_string();
-            diagnostic
+            (diagnostic, pass)
         });
     }
 
-    if matches!(word, "नं") {
-        return None;
-    }
-
-    if matches!(word, "भाको" | "नभाको") {
+    if matches!(word, "नं" | "भाको" | "नभाको") {
         return None;
     }
 
     if let Some(diag) = check_word_tiryak(word) {
-        return Some(apply_orthography_mode(diag, options.orthography_mode));
+        return Some((diag, DiagnosticPass::Tiryak));
     }
 
     let lex = kosha();
     if lex.contains(word) || lex.lookup(word).is_some() {
-        return check_word_impl(word)
-            .map(|diag| apply_orthography_mode(diag, options.orthography_mode));
+        return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
     }
 
     // A safe whole-word correction beats guessed suffix detachment. Do not
@@ -120,73 +124,69 @@ pub fn check_word_with_options(word: &str, options: CheckOptions) -> Option<Diag
     if let Some(diag) =
         check_word_rules(word).filter(|diag| lex.is_correction_target(&diag.correction))
     {
-        return Some(apply_orthography_mode(diag, options.orthography_mode));
+        return Some((diag, DiagnosticPass::Word));
     }
 
     // In खोजिरहेको, -को belongs to the progressive participle, not a
     // detachable genitive. Recognize the whole form before guessed detachment,
     // while retaining rule-backed spelling corrections ahead of acceptance.
     if varnavinyas_shabda::has_supported_progressive_form(word) {
-        return check_word_rules(word)
-            .map(|diag| apply_orthography_mode(diag, options.orthography_mode));
+        return check_word_rules(word).map(|diag| (diag, DiagnosticPass::Word));
     }
 
     if let Some(analysis) = best_analysis(word) {
         if !analysis.suffixes.is_empty() {
             let detached = word.strip_prefix(&analysis.stem).unwrap_or_default();
             if should_prefer_whole_word_over_short_nipat_split(&analysis.stem, detached, lex) {
-                return check_word_impl(word)
-                    .map(|diag| apply_orthography_mode(diag, options.orthography_mode));
+                return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
             }
-            if lex.contains(word) {
-                return None;
-            }
-
-            if let Some(mut diag) = check_word_impl(&analysis.stem) {
-                diag.span = (0, word.len());
-                diag.incorrect = word.to_string();
-                if let Some(detached) = word.strip_prefix(&analysis.stem) {
-                    diag.correction.push_str(detached);
-                }
-                return Some(apply_orthography_mode(diag, options.orthography_mode));
-            }
-            return None;
+            return check_word_impl(&analysis.stem).map(|diag| {
+                (
+                    reattach_detached_diagnostic(diag, word, detached),
+                    DiagnosticPass::Word,
+                )
+            });
         }
     }
 
     if let Some((stem, detached)) = best_supported_detachment(word, lex) {
         if should_prefer_whole_word_over_short_nipat_split(&stem, &detached, lex) {
-            return check_word_impl(word)
-                .map(|diag| apply_orthography_mode(diag, options.orthography_mode));
+            return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
         }
-        if let Some(mut diag) = check_word_impl(&stem) {
-            diag.span = (0, word.len());
-            diag.incorrect = word.to_string();
-            diag.correction.push_str(&detached);
-            return Some(apply_orthography_mode(diag, options.orthography_mode));
+        if let Some(diag) = check_word_impl(&stem) {
+            return Some((
+                reattach_detached_diagnostic(diag, word, &detached),
+                DiagnosticPass::Word,
+            ));
         }
     }
 
     if let Some((stem, detached)) = best_detachment_candidate(word, lex) {
         if should_prefer_whole_word_over_short_nipat_split(&stem, &detached, lex) {
-            return check_word_impl(word)
-                .map(|diag| apply_orthography_mode(diag, options.orthography_mode));
+            return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
         }
-        if let Some(mut diag) = check_word_impl(&stem) {
+        if let Some(diag) = check_word_impl(&stem) {
             let candidate = format!("{}{}", diag.correction, detached);
             if lex.contains(&candidate)
                 || lex.lookup(&candidate).is_some()
                 || has_supported_analysis(&candidate)
             {
-                diag.span = (0, word.len());
-                diag.incorrect = word.to_string();
-                diag.correction = candidate;
-                return Some(apply_orthography_mode(diag, options.orthography_mode));
+                return Some((
+                    reattach_detached_diagnostic(diag, word, &detached),
+                    DiagnosticPass::Word,
+                ));
             }
         }
     }
 
-    check_word_impl(word).map(|diag| apply_orthography_mode(diag, options.orthography_mode))
+    check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word))
+}
+
+fn reattach_detached_diagnostic(mut diag: Diagnostic, word: &str, detached: &str) -> Diagnostic {
+    diag.span = (0, word.len());
+    diag.incorrect = word.to_string();
+    diag.correction.push_str(detached);
+    diag
 }
 
 fn apply_orthography_mode(mut diag: Diagnostic, mode: OrthographyMode) -> Diagnostic {
@@ -208,7 +208,7 @@ fn apply_orthography_mode(mut diag: Diagnostic, mode: OrthographyMode) -> Diagno
 
 /// Check full text with runtime options.
 pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnostic> {
-    let mut diagnostics = Vec::new();
+    let mut collector = PassCollector::new();
     let mut blocked_spans: HashSet<(usize, usize)> = HashSet::new();
 
     // Word-level checks (suffix-aware: checks stem, spans full token)
@@ -224,37 +224,47 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
         // Match the public word-checking order: whole-word rules first, then
         // supported suffix detachment. A guessed suffix stack must not hide
         // an existing correction such as मीलेको -> मिलेको.
-        if let Some(mut diag) = check_word_with_options(token.source_text(text), options) {
+        if let Some((mut diag, pass)) = check_word_tagged(token.source_text(text), options) {
             diag.span = (token.start, token.end);
 
             if !matches!(diag.kind, DiagnosticKind::Ambiguous) {
                 blocked_spans.insert(diag.span);
             }
-            diagnostics.push(diag);
+            collector.push(pass, diag);
         }
     }
 
-    add_tiryak_diagnostics(text, &tokens, &mut blocked_spans, &mut diagnostics);
-    add_padayog_padabiyog_diagnostics(text, &mut blocked_spans, &mut diagnostics);
-    add_generalized_padayog_padabiyog_diagnostics(
-        text,
-        &tokens,
-        &mut blocked_spans,
-        &mut diagnostics,
-    );
-    resolve_diagnostic_overlaps(&mut diagnostics);
-    add_context_diagnostics(text, &tokens, &mut blocked_spans, &mut diagnostics);
+    collector.run_pass(DiagnosticPass::Tiryak, |diagnostics| {
+        add_tiryak_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
+    });
+    collector.run_pass(DiagnosticPass::Padayog, |diagnostics| {
+        add_padayog_padabiyog_diagnostics(text, &mut blocked_spans, diagnostics);
+        add_generalized_padayog_padabiyog_diagnostics(
+            text,
+            &tokens,
+            &mut blocked_spans,
+            diagnostics,
+        );
+    });
+    collector.resolve_overlaps();
+    collector.run_pass(DiagnosticPass::Context, |diagnostics| {
+        add_context_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
+    });
 
     if options.grammar {
-        add_style_variant_diagnostics(text, &tokens, &mut blocked_spans, &mut diagnostics);
+        collector.run_pass(DiagnosticPass::Style, |diagnostics| {
+            add_style_variant_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
+        });
     }
 
     #[cfg(feature = "grammar-pass")]
     if options.grammar {
-        add_grammar_diagnostics(&tokens, &blocked_spans, &mut diagnostics);
+        let mut grammar_diagnostics = Vec::new();
+        add_grammar_diagnostics(&tokens, &blocked_spans, &mut grammar_diagnostics);
+        collector.extend_pass(DiagnosticPass::Grammar, grammar_diagnostics);
     }
 
-    resolve_diagnostic_overlaps(&mut diagnostics);
+    collector.resolve_overlaps();
 
     // Punctuation checks
     let punctuation_kind = match options.punctuation_mode {
@@ -266,11 +276,12 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
         PunctuationMode::NormalizedEditorial => 0.72,
     };
 
-    diagnostics.extend(punctuation_diagnostics(
-        text,
-        punctuation_kind,
-        punctuation_confidence,
-    ));
+    collector.extend_pass(
+        DiagnosticPass::Punctuation,
+        punctuation_diagnostics(text, punctuation_kind, punctuation_confidence),
+    );
+
+    let mut diagnostics = collector.into_diagnostics();
 
     if !options.include_noop_heuristics {
         diagnostics.retain(|d| !is_noop_heuristic_diagnostic(d));

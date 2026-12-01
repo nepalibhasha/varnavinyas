@@ -20,24 +20,25 @@ Each pass emits diagnostics with:
 - `evidence`: explicit table/exact rule, inventory-backed rule, generalized
   structural rule, or heuristic suggestion.
 
-The private candidate wrapper derives the source pass from stable rule metadata
-and uses `DiagnosticEvidence` directly as specificity.
+The pipeline tags each candidate with its producing pass at emission time
+through `PassCollector` and uses `DiagnosticEvidence` directly as specificity.
 
-Evidence is assigned by the producing pass, never parsed from human-readable
-explanations. Word-level emission retains correction-table provenance from the
-`RuleHit`, even when its outward citation names a broad orthography rule.
+Both pass identity and evidence are assigned by the producing pass, never parsed
+from human-readable explanations or rule code strings. Word-level emission
+retains correction-table provenance from the `RuleHit`, even when its outward
+citation names a broad orthography rule.
 Generalized particle suffix splits rank below reviewed inventories and exact
 whole-word corrections:
 `सम्धिनि` becomes `सम्धिनी`, rather than `सम्धि नि`.
 
 Rust callers constructing `Diagnostic` must supply `evidence`. Binding and JSON
-DTOs intentionally omit this arbitration field; their payloads are unchanged.
+DTOs intentionally omit these arbitration fields; their payloads are unchanged.
 
-Contextual final-i converb frames use the source-cited rule code
-`PS-Saisanik-ह्रस्वदीर्घ-(भ)-context-कृदन्त`. The `-context-` marker assigns
-them to the context pass. Reviewed corrective frames carry curated-inventory
-evidence and retain the pass-local overlap guard; they do not replace an
-existing whole-word or padayog diagnostic on that span.
+Contextual final-i converb frames emit through the `Context` pass with the
+source-cited rule code `PS-Saisanik-ह्रस्वदीर्घ-(भ)-context-कृदन्त`. Reviewed
+corrective frames carry curated-inventory evidence and retain the pass-local
+overlap guard; they do not replace an existing whole-word or padayog diagnostic
+on that span.
 Competing noun/verb frames instead emit `Ambiguous` with heuristic evidence,
 do not block later diagnostics, and cannot outrank a definite correction.
 
