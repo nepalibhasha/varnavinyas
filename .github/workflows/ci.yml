@@ -67,6 +67,23 @@ jobs:
         with:
           command: check advisories bans licenses sources
 
+  vscode:
+    name: VS Code Extension
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - run: npm ci
+      - run: npm run compile
+      - run: npm test
+
   python_wheel:
     name: Python Wheel Runtime
     runs-on: ubuntu-latest
