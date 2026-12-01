@@ -40,6 +40,110 @@ expected_type = "Tatpurusha"
 vigraha = "मापन गर्ने साधन"
 notes = "Pragya explicitly supplies [माप+दण्ड] and its meaning."
 
+[[samasa]]
+word = "हिमालय"
+left = "हिम"
+right = "आलय"
+expected_type = "Tatpurusha"
+vigraha = "हिम को आलय"
+notes = "Brihat/Pragya: हिमालय [हिम+आलय]."
+
+[[samasa]]
+word = "पुस्तकालय"
+left = "पुस्तक"
+right = "आलय"
+expected_type = "Tatpurusha"
+vigraha = "पुस्तक को आलय"
+notes = "Brihat/Pragya: पुस्तकालय [पुस्तक+आलय]."
+
+[[samasa]]
+word = "चन्द्रोदय"
+left = "चन्द्र"
+right = "उदय"
+expected_type = "Tatpurusha"
+vigraha = "चन्द्र को उदय"
+notes = "Brihat/Pragya: चन्द्रोदय [चन्द्र+उदय]."
+
+[[samasa]]
+word = "महादेव"
+left = "महा"
+right = "देव"
+expected_type = "Karmadharaya"
+vigraha = "महा देव"
+notes = "Brihat/Pragya: महादेव [महा+देव]."
+
+[[samasa]]
+word = "त्रिलोक"
+left = "त्रि"
+right = "लोक"
+expected_type = "Dvigu"
+vigraha = "तीन लोकको समाहार"
+notes = "Brihat/Pragya: त्रिलोक [त्रि+लोक]."
+
+[[samasa]]
+word = "पञ्चामृत"
+left = "पञ्च"
+right = "अमृत"
+expected_type = "Dvigu"
+vigraha = "पाँच अमृतको समाहार"
+notes = "Brihat/Pragya: पञ्चामृत [पञ्च+अमृत]."
+
+[[samasa]]
+word = "दालभात"
+left = "दाल"
+right = "भात"
+expected_type = "Dvandva"
+vigraha = "दाल र भात"
+notes = "PS-Saisanik 5(अ)(ग) and Pragya: दालभात [दाल+भात]."
+
+[[samasa]]
+word = "आमाबाबु"
+left = "आमा"
+right = "बाबु"
+expected_type = "Dvandva"
+vigraha = "आमा र बाबु"
+notes = "PS-Saisanik 5(अ)(ग) and Pragya: आमाबाबु [आमा+बाबु]."
+
+[[samasa]]
+word = "घामपानी"
+left = "घाम"
+right = "पानी"
+expected_type = "Dvandva"
+vigraha = "घाम र पानी"
+notes = "Brihat/Pragya: घामपानी [घाम+पानी]."
+
+[[samasa]]
+word = "यथाशक्ति"
+left = "यथा"
+right = "शक्ति"
+expected_type = "Avyayibhava"
+vigraha = "शक्ति अनुसार"
+notes = "Brihat/Pragya: यथाशक्ति [यथा+शक्ति]."
+
+[[samasa]]
+word = "प्रतिदिन"
+left = "प्रति"
+right = "दिन"
+expected_type = "Avyayibhava"
+vigraha = "प्रत्येक दिन"
+notes = "Brihat/Pragya: प्रतिदिन [प्रति+दिन]."
+
+[[samasa]]
+word = "नीलकण्ठ"
+left = "नील"
+right = "कण्ठ"
+expected_type = "Bahuvrihi"
+vigraha = "नीलो कण्ठ भएको"
+notes = "Brihat/Pragya: नीलकण्ठ [नील+कण्ठ]."
+
+[[samasa]]
+word = "पीताम्बर"
+left = "पीत"
+right = "अम्बर"
+expected_type = "Bahuvrihi"
+vigraha = "पहेँलो वस्त्र भएको"
+notes = "Brihat/Pragya: पीताम्बर [पीत+अम्बर]."
+
 [[not_samasa]]
 word = "सवारीमा"
 notes = "सवारी + मा; lexical coincidence सवा + रीमा."
@@ -94,3 +198,27 @@ word = "नेपाली"
 [[not_samasa]]
 word = "धार्मिक"
 notes = "धर्म + इक with आदिवृद्धि."
+
+[[not_samasa]]
+word = "नेपालको"
+notes = "Outer genitive inflection नेपाल + को."
+
+[[not_samasa]]
+word = "सामाजिक"
+notes = "Academy समाज + इक with आदिवृद्धि."
+
+[[not_samasa]]
+word = "सञ्चालन"
+notes = "Prefix derivation सम् + चालन."
+
+[[not_samasa]]
+word = "इतिहास"
+notes = "Lexicalized noun without reviewed compound split."
+
+[[not_samasa]]
+word = "अनुभव"
+notes = "Prefix derivation अनु + भव."
+
+[[not_samasa]]
+word = "परिचय"
+notes = "Prefix derivation परि + चय."

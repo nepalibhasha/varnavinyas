@@ -117,8 +117,8 @@ Keep `crates/prakriya/src/correction_table.rs` from becoming a second rule engin
 - [ ] Decide whether to promote, keep suppressed, or remove disabled low-confidence grammar expectations:
   - `ergative-le-intransitive`
   - `genitive-mismatch-plural`
-- [ ] Expand reviewed compound evidence beyond the initial five interpretations;
-  `docs/tests/samasa_gold.toml` now gates five winners and fourteen negative cases.
+- [x] Expand reviewed compound evidence beyond the initial five interpretations;
+  `docs/tests/samasa_gold.toml` now gates 18 reviewed winners across all six `SamasaType` classes and 20 negative cases.
 - [ ] Expand `docs/tests/morph_gold.toml` beyond the initial MVP morphology set.
 - [ ] Add source-alignment tests that sample each numbered Academy subsection, not only known correction examples.
 

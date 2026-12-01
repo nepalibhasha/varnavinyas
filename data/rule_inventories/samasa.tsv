@@ -4,3 +4,16 @@ word	left	right	samasa_type	vigraha	source	review_status
 एकचक्र	एक	चक्र	Dvigu	एक वटा चक्र	Pragya:एकचक्र (एउटा चक्र reading);docs/tests/samasa_gold.toml	reviewed
 पूर्वाधार	पूर्व	आधार	Karmadharaya	पहिलेको आवश्यक आधार	Brihat/Pragya:पूर्वाधार;Pragya:पूर्व (पहिलेको),आधार	reviewed
 मापदण्ड	माप	दण्ड	Tatpurusha	मापन गर्ने साधन	Pragya:मापदण्ड [माप+दण्ड]	reviewed
+हिमालय	हिम	आलय	Tatpurusha	हिम को आलय	Brihat/Pragya:हिमालय [हिम+आलय]	reviewed
+पुस्तकालय	पुस्तक	आलय	Tatpurusha	पुस्तक को आलय	Brihat/Pragya:पुस्तकालय [पुस्तक+आलय]	reviewed
+चन्द्रोदय	चन्द्र	उदय	Tatpurusha	चन्द्र को उदय	Brihat/Pragya:चन्द्रोदय [चन्द्र+उदय]	reviewed
+महादेव	महा	देव	Karmadharaya	महा देव	Brihat/Pragya:महादेव [महा+देव]	reviewed
+त्रिलोक	त्रि	लोक	Dvigu	तीन लोकको समाहार	Brihat/Pragya:त्रिलोक [त्रि+लोक]	reviewed
+पञ्चामृत	पञ्च	अमृत	Dvigu	पाँच अमृतको समाहार	Brihat/Pragya:पञ्चामृत [पञ्च+अमृत]	reviewed
+दालभात	दाल	भात	Dvandva	दाल र भात	PS-Saisanik:5(अ)(ग);Pragya:दालभात [दाल+भात]	reviewed
+आमाबाबु	आमा	बाबु	Dvandva	आमा र बाबु	PS-Saisanik:5(अ)(ग);Pragya:आमाबाबु [आमा+बाबु]	reviewed
+घामपानी	घाम	पानी	Dvandva	घाम र पानी	Brihat/Pragya:घामपानी [घाम+पानी]	reviewed
+यथाशक्ति	यथा	शक्ति	Avyayibhava	शक्ति अनुसार	Brihat/Pragya:यथाशक्ति [यथा+शक्ति]	reviewed
+प्रतिदिन	प्रति	दिन	Avyayibhava	प्रत्येक दिन	Brihat/Pragya:प्रतिदिन [प्रति+दिन]	reviewed
+नीलकण्ठ	नील	कण्ठ	Bahuvrihi	नीलो कण्ठ भएको	Brihat/Pragya:नीलकण्ठ [नील+कण्ठ]	reviewed
+पीताम्बर	पीत	अम्बर	Bahuvrihi	पहेँलो वस्त्र भएको	Brihat/Pragya:पीताम्बर [पीत+अम्बर]	reviewed
