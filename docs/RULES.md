@@ -64,15 +64,15 @@ lexical/morphological families, with generalization still bounded by evidence.
 | Source subrules | Current scope | Remaining dependency |
 |---|---|---|
 | Notice `3(क)(अ)-1..7,10,11` | Guarded initial vowel families | Broader reviewed examples and counterexamples |
-| Notice `3(क)(अ)-8,9` | General verb/dhatu classification deferred | Reliable verb roots and inflection evidence |
+| Notice `3(क)(अ)-8,9` | Infinitive-backed roots (`धातु`) and finite/participial verb paradigms in `verb_forms.rs` | Ambiguous non-infinitive or context-dependent stems |
 | Notice `3(क)(अ)-12` | Explicit corrections plus guarded tadbhav fallback; semantic pairs preserved | Context for meaning-dependent pairs such as फूल/फुल |
 | Notice `3(क)(अ)-13` | Supported नु/एली derivative families | Additional validated derivations |
 | Notice `3(क)(आ)-1,3..6,9,10` | Guarded medial vowel families | Broader reviewed class membership |
 | Notice `3(क)(आ)-2` | Productive lexicon-backed suffix-family coverage (`-इक`, `-इका`, `-इत`, `-इम`, `-इमा`, `-इष्ठ`, `-उक`) with valid-dirgha and case-inflection guards | Non-tatsam or unattested derivational edge cases |
-| Notice `3(क)(आ)-7,8` | General verb/passive-voice rules deferred | Verb and voice analysis |
+| Notice `3(क)(आ)-7,8` | Infinitive-backed active/optative (`-उन्`, `-उँछ`, `-इस्`) and passive (`-इनु`/`-इने`/`-इन`/`-िन्छ`/`-इयो`) paradigms in `verb_forms.rs` | Broader tense/mood conjugations without sentence parse |
 | Notice `3(क)(इ)-1..5,7,9` | Guarded final-hrasva families | Reviewed exceptions and lexical classes |
 | Notice `3(क)(इ)-6` | Partial case-marker coverage | Stronger attachment/context validation |
-| Notice `3(क)(इ)-8` | General नु/छु verb class deferred | Verbal context, including imperative contrasts |
+| Notice `3(क)(इ)-8` | Joined `-नू` + auxiliary compounds and finite `-छू` forms in `verb_forms.rs`; bare `-नू` imperatives preserved | Sentence-level distinction for context-dependent bare `नु`/`नू` |
 | Notice `3(क)(ई)-1,2`, `(उ)-1,2` | Guarded tatsam/prefix/suffix preservation | Origin and derivation evidence |
 | Notice `3(क)(ऊ)-1..3,5,7..9,11..16` | Guarded final-dirgha families; ई derivations use a reviewed inventory | Wider lexical/derivational coverage |
 | Notice `3(क)(ऊ)-4,6`, PS hrasva/dirgha `(थ)` | 29 unique reviewed feminine-adjective and inanimate-noun examples; specific corrections and accepted-form explanations | Expansion requires reviewed semantic evidence; endings alone do not prove gender or animacy |

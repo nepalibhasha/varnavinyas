@@ -14,7 +14,7 @@ use varnavinyas_shabda::{Origin, classify, decompose};
 // - 4  implemented conservatively in `rule_medial_underived_name_hrasva`
 // - 5  implemented in `rule_medial_aagantuk_name_hrasva`
 // - 6  implemented in `rule_medial_adjective_hrasva`
-// - 7  TODO: क्रियापद
+// - 7  implemented in `verb_forms::rule_verb_hrasva` over supported verb paradigms
 // - 8  partial in `verb_forms::rule_verb_hrasva` over supported roots;
 //      TODO: remaining passive conjugations
 // - 9  implemented in `rule_medial_avyaya_hrasva`

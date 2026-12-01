@@ -56,12 +56,12 @@ recognition remains open.
 
 Focus on the rule gaps explicitly marked in `crates/prakriya/src/varna_vinyasa/hrasva_dirgha/*`.
 
-- [ ] Implement or formally defer verb-sensitive hrasva rules:
-  - `3(क)(अ)-8`: धातुहरू
-  - `3(क)(अ)-9`: क्रियापदहरू
-  - `3(क)(आ)-7`: बिचका क्रियापद
-  - `3(क)(आ)-8`: कर्म/भाव वाच्यका क्रियापद
-  - `3(क)(इ)-8`: `नु`/`छु` प्रत्यय भएका क्रियापद
+- [x] Implement verb-sensitive hrasva rules over infinitive-backed verb paradigms (bare `-नू` imperatives stay preserved):
+  - [x] `3(क)(अ)-8`: धातुहरू (infinitive-backed halanta roots)
+  - [x] `3(क)(अ)-9`: क्रियापदहरू (infinitive, participial, and finite verb paradigms)
+  - [x] `3(क)(आ)-7`: बिचका क्रियापद (`-उन्`, `-उँछ`, `-इस्` optative/active forms)
+  - [x] `3(क)(आ)-8`: कर्म/भाव वाच्यका क्रियापद (`-इनु`/`-इने`/`-इन`/`-िन्छ`/`-इयो`)
+  - [x] `3(क)(इ)-8`: `नु`/`छु` प्रत्यय भएका क्रियापद (`-नू` + auxiliary compounds and `-छू` finite forms; bare `-नू` imperatives preserved)
 - [ ] Improve partially covered hrasva classes:
   - [x] `3(क)(आ)-2`: suffix-family coverage (generalized to lexicon-backed tatsam/suffix-tagged headwords with valid-dirgha and case-inflection guards)
   - `3(क)(इ)-6`: विभक्ति final hrasva coverage
@@ -69,7 +69,7 @@ Focus on the rule gaps explicitly marked in `crates/prakriya/src/varna_vinyasa/h
   - `3(क)(ऊ)-4`: स्त्रीलिङ्गी विशेषण
   - `3(क)(ऊ)-6`: ईकारान्त निर्जीव नाम
   - `3(क)(ऊ)-10`: विध्यर्थक र स्त्रीलिङ्गी क्रियापद
-- [ ] Add targeted tests for each new numbered subrule, including nearest false-positive examples.
+- [x] Add targeted tests for verb-sensitive numbered subrules (`derive_tests.rs` & `source_rules.rs`), including nearest false-positive examples.
 
 ### 2. Section 3(घ) / PS-Saisanik Spacing Consolidation
 

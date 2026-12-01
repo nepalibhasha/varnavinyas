@@ -8,7 +8,7 @@ pub const SPEC_VERB_HRASVA: RuleSpec = RuleSpec {
     category: RuleCategory::HrasvaDirgha,
     kind: DiagnosticKind::Error,
     priority: 224,
-    citation: Rule::VarnaVinyasNiyam("3(क)(अ)-9/3(क)(आ)-8/3(क)(इ)-8"),
+    citation: Rule::VarnaVinyasNiyam("3(क)(अ)-8/3(क)(अ)-9/3(क)(आ)-7/3(क)(आ)-8/3(क)(इ)-8"),
     examples: &[("कीन्ने", "किन्ने"), ("खेलीने", "खेलिने"), ("लिनूपर्ने", "लिनुपर्ने")],
 };
 
@@ -22,31 +22,87 @@ fn is_infinitive(word: &str) -> bool {
 }
 
 pub(super) fn has_supported_infinitive(stem: &str) -> bool {
+    has_active_infinitive(stem) || (!stem.is_empty() && is_infinitive(&format!("{stem}इनु")))
+}
+
+fn has_active_infinitive(stem: &str) -> bool {
     if stem.is_empty() {
         return false;
     }
-    [
-        format!("{stem}नु"),
-        format!("{stem}्नु"),
-        format!("{stem}उनु"),
-        format!("{stem}इनु"),
-    ]
-    .iter()
-    .any(|candidate| is_infinitive(candidate))
+    [format!("{stem}नु"), format!("{stem}्नु"), format!("{stem}उनु")]
+        .iter()
+        .any(|candidate| is_infinitive(candidate))
 }
 
 fn has_supported_verb_form(word: &str) -> bool {
-    is_infinitive(word)
-        || ["ने", "न", "े", "दा", "दै"].iter().any(|ending| {
-            word.strip_suffix(ending)
-                .is_some_and(has_supported_infinitive)
+    if is_infinitive(word) {
+        return true;
+    }
+    const VERB_ENDINGS: &[&str] = &[
+        "ने",
+        "न",
+        "े",
+        "दा",
+        "दै",
+        "न्छ",
+        "न्छु",
+        "न्छन्",
+        "न्छौ",
+        "न्छस्",
+        "्छ",
+        "्छु",
+        "्छन्",
+        "्छौ",
+        "्छस्",
+        "छ",
+        "छु",
+        "छन्",
+        "छौ",
+        "छस्",
+        "्यो",
+        "्यौ",
+        "ेछ",
+        "ेछु",
+        "ेछन्",
+        "ेछौ",
+        "ेछस्",
+        "एछ",
+        "एछु",
+        "एछन्",
+        "एछौ",
+        "एछस्",
+        "ेको",
+        "ेका",
+        "ेकी",
+        "ियो",
+    ];
+    VERB_ENDINGS.iter().any(|ending| {
+        word.strip_suffix(ending).is_some_and(|stem| {
+            let positive_stem = stem.strip_prefix('न').unwrap_or(stem);
+            has_active_infinitive(positive_stem)
+                || (positive_stem == "भ" && is_infinitive("हुनु"))
+                || (positive_stem == "ग" && is_infinitive("जानु"))
         })
+    })
 }
 
 pub fn rule_verb_hrasva(input: &str) -> Option<Prakriya> {
     let lex = kosha();
     if lex.is_rule_protected(input) {
         return None;
+    }
+    // 3(क)(अ)-8: धातुहरू सबै ह्रस्व हुन्छन् (e.g. कीन् -> किन्, सूत् -> सुत्).
+    if input.ends_with('्') {
+        if let Some(output) = hrasva_helpers::initial_dirgha_to_hrasva(input) {
+            if is_infinitive(&format!("{output}नु")) {
+                return correction(
+                    input,
+                    &output,
+                    "3(क)(अ)-8",
+                    "धातुहरूको सुरुको इकार/उकार ह्रस्व हुन्छ",
+                );
+            }
+        }
     }
     if let Some(output) = hrasva_helpers::initial_dirgha_to_hrasva(input) {
         if has_supported_verb_form(&output) {
@@ -79,18 +135,61 @@ pub fn rule_verb_hrasva(input: &str) -> Option<Prakriya> {
             }
         }
     }
+    // 3(क)(आ)-7: सबै क्रियापदहरू बिचमा ह्रस्व हुन्छन् (e.g. पढून् -> पढुन्, पाऊँछ -> पाउँछ, गरीस् -> गरिस्).
+    for (wrong, right) in [("ून्", "ुन्"), ("ऊन्", "उन्"), ("ऊँछ", "उँछ"), ("ीस्", "िस्")]
+    {
+        if let Some(stem) = input.strip_suffix(wrong) {
+            let positive_stem = stem.strip_prefix('न').unwrap_or(stem);
+            let supported = has_active_infinitive(positive_stem)
+                || (positive_stem == "हो" && is_infinitive("हुनु"));
+            if supported {
+                let output = format!("{stem}{right}");
+                return correction(
+                    input,
+                    &output,
+                    "3(क)(आ)-7",
+                    "क्रियापदका बिचमा आउने इकार/उकार ह्रस्व हुन्छन्",
+                );
+            }
+        }
+    }
     // Bare पढ्नू/जानू are valid imperatives under the school grammar (म).
-    // A joined obligation participle uses the infinitive नु, not imperative नू.
-    if let Some(infinitive) = input.strip_suffix("पर्ने") {
-        if let Some(stem) = infinitive.strip_suffix("नू") {
-            let canonical = format!("{stem}नु");
-            let output = format!("{canonical}पर्ने");
-            if is_infinitive(&canonical) && lex.is_correction_target(&output) {
+    // A joined obligation/modal participle uses the infinitive नु, not imperative नू.
+    for aux in [
+        "पर्ने",
+        "पर्छ",
+        "पर्\u{200d}यो",
+        "परेको",
+        "होस्",
+        "हुन्छ",
+        "भयो",
+        "भएको",
+    ] {
+        if let Some(infinitive) = input.strip_suffix(aux) {
+            if let Some(stem) = infinitive.strip_suffix("नू") {
+                let canonical = format!("{stem}नु");
+                if is_infinitive(&canonical) {
+                    let output = format!("{canonical}{aux}");
+                    return correction(
+                        input,
+                        &output,
+                        "3(क)(इ)-8",
+                        "नु प्रत्यय भएको क्रियापदमा उकार ह्रस्व हुन्छ",
+                    );
+                }
+            }
+        }
+    }
+    // 3(क)(इ)-8: 'छु' प्रत्यय जोडिने समापिका क्रियापदको अन्त्यमा उकार ह्रस्व हुन्छ।
+    if let Some(stem) = input.strip_suffix("छू") {
+        if !stem.is_empty() {
+            let output = format!("{stem}छु");
+            if has_supported_verb_form(&output) {
                 return correction(
                     input,
                     &output,
                     "3(क)(इ)-8",
-                    "नु प्रत्यय भएको क्रियापदमा उकार ह्रस्व हुन्छ; पर्ने जोडिँदा पनि नु कायम रहन्छ",
+                    "छु प्रत्यय जोडिने समापिका क्रियापदको अन्त्यमा उकार ह्रस्व हुन्छ",
                 );
             }
         }

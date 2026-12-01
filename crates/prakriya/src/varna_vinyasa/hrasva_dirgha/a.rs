@@ -25,9 +25,8 @@ fn lexically_supported(word: &str) -> bool {
 // - 5  implemented in `rule_pronoun_vowel_length`
 // - 6  implemented in `rule_initial_adjective_hrasva`
 // - 7  implemented in `rule_initial_number_hrasva`
-// - 8  TODO: धातुहरू
-// - 9  partial in `verb_forms::rule_verb_hrasva` over supported infinitives;
-//      TODO: remaining finite verb paradigms
+// - 8  implemented in `verb_forms::rule_verb_hrasva` for infinitive-backed roots
+// - 9  implemented in `verb_forms::rule_verb_hrasva` over supported verb paradigms
 // - 10 implemented in `rule_initial_avyaya_hrasva`
 // - 11 implemented in `rule_initial_onomatopoeic_hrasva`
 // - 12 implemented/shared in `rule_tadbhav_hrasva` and `rule_kinship_tadbhav`
@@ -240,6 +239,7 @@ pub fn rule_initial_name_hrasva(input: &str) -> Option<Prakriya> {
         || hrasva_helpers::is_initial_hrasva_avyaya(&output)
         || hrasva_helpers::is_initial_hrasva_onomatopoeic(&output)
         || rule_suffix_eli_hrasva(input).is_some()
+        || super::verb_forms::rule_verb_hrasva(input).is_some()
     {
         return None;
     }
