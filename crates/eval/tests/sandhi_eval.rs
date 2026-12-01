@@ -146,7 +146,11 @@ fn lexicalized_words_have_no_safe_split() {
     );
 }
 
+/// Census across all ~131K headwords in `data/headwords.tsv`.
+/// Ignored by default because scanning all headwords in debug mode takes minutes;
+/// run explicitly with `cargo test -p varnavinyas-eval --release --test sandhi_eval headword_sandhi_census -- --ignored --nocapture`.
 #[test]
+#[ignore = "slow census over all ~131K headwords; run with --ignored (preferably --release)"]
 fn headword_sandhi_census() {
     // This unlabeled corpus measures split activity, not false-positive rate.
     let lex = kosha();

@@ -56,6 +56,7 @@ jobs:
           toolchain: "1.85.0"
       - uses: Swatinem/rust-cache@v2
       - run: cargo test -p varnavinyas-eval --tests -- --nocapture
+      - run: cargo test -p varnavinyas-eval --release --test sandhi_eval headword_sandhi_census -- --ignored --nocapture
 
   deny:
     name: Deny
