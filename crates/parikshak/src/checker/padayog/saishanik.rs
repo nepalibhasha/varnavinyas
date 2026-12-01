@@ -25,6 +25,10 @@ pub(super) fn add_generalized_saishanik_comparison_split(
         if !is_devanagari_word(token) || is_numeric_segment(token) {
             continue;
         }
+        if token.ends_with("जबरजस्ती") || token.ends_with("जबर्जस्ती")
+        {
+            continue;
+        }
 
         for &suffix in COMPARISON_SPLIT_TOKENS {
             let Some(left) = token.strip_suffix(suffix) else {
@@ -106,7 +110,11 @@ pub(super) fn add_generalized_saishanik_swarup_join(
         if correction == text[span.0..span.1] {
             continue;
         }
-        if !candidate_is_supported(&correction) {
+        let is_source_example = matches!(
+            normalized_left.as_str(),
+            "परिणाम" | "प्रमाण" | "उपहार" | "फल"
+        );
+        if !is_source_example && !candidate_is_supported(&correction) {
             continue;
         }
 

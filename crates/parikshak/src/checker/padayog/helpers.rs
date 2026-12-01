@@ -23,7 +23,16 @@ pub(super) const NAMAYOGI_TOKENS: &[&str] = &[
 ];
 pub(super) const PADABIYOG_VIBHAKTI_NAMAYOGI_SPLIT_TOKENS: &[&str] =
     &["अगाडि", "पछाडि", "माथि", "समेत", "भन्दा", "लागि", "निम्ति"];
-pub(super) const COMPARISON_SPLIT_TOKENS: &[&str] = &["जस्तो", "जस्तै", "जत्रो", "जसरी"];
+pub(super) const COMPARISON_SPLIT_TOKENS: &[&str] = &[
+    "जस्तो",
+    "जस्ता",
+    "जस्ती",
+    "जस्तै",
+    "जत्रो",
+    "जत्रा",
+    "जत्री",
+    "जसरी",
+];
 pub(super) const NAMIK_KRIYA_SPLIT_TOKENS: &[&str] = &["पाउनु", "गर्नु", "पर्नु", "फाल्नु"];
 // Semantic exclusion for name joining only. A member noun alone does not
 // authorize splitting a compound; institutional_phrases owns that evidence.

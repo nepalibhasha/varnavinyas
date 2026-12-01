@@ -81,14 +81,14 @@ Focus on the rule gaps explicitly marked in `crates/prakriya/src/varna_vinyasa/h
   - `थरी`: notice-backed classifier split with a legacy explicit rewrite for `सयथरी -> सय थरी`; generalized classifier handling remains deferred and `थरी` is not explicit in the current `PS-Saisanik` extract
   - broader `पदयोग-२` suffix inventory beyond current conservative `ज्यू` handling
   - broad `पदवियोग-१` baseline “each word separate” principle
-- [ ] Expand fixtures for implemented `PS-Saisanik` families:
-  - comparison splits: `जस्तो/जस्तै/जत्रो/जसरी`
+- [x] Expand fixtures for implemented `PS-Saisanik` families (`crates/parikshak/tests/saishanik_spacing.rs`):
+  - comparison splits: `जस्तो/जस्तै/जत्रो/जसरी` (plus inflected `जस्ता/जस्ती/जत्रा/जत्री`)
   - `... स्वरूप` joins
   - middle-name joins
   - one-meaning compound joins
   - institutional/title splits
   - `निपात`, `जना`, meaningful reduplication, nominal-verb, and multi-word samasa splits
-- [ ] Add false-positive fixtures for lexicon-attested joined forms that source policy still requires splitting.
+- [x] Add false-positive fixtures for lexicon-attested joined forms that source policy still requires splitting (`crates/parikshak/tests/saishanik_spacing.rs`).
 
 ### 3. Correction Table Audit And Migration
 
