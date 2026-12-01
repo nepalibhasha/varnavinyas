@@ -42,7 +42,7 @@ default-members = [
 edition = "2024"
 rust-version = "1.85.0"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/varnavinyas/varnavinyas"
+repository = "https://github.com/nepalibhasha/varnavinyas"
 description = "Nepali language orthography toolkit"
 
 [workspace.dependencies]

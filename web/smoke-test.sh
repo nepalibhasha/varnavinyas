@@ -104,7 +104,7 @@ done
 # --- 3. Category code consistency across Rust → JS → CSS ---
 echo "[3] Category code consistency"
 # Expected codes from Rust DiagnosticCategory enum (via Debug format)
-EXPECTED_CODES="ShuddhaTable HrasvaDirgha Chandrabindu ShaShaS RiKri Halanta AadhiVriddhi YaE KshaChhya GyaGyan Sandhi Punctuation"
+EXPECTED_CODES="ShuddhaTable HrasvaDirgha Chandrabindu ShaShaS BaVa RiKri Halanta AadhiVriddhi YaE KshaChhya GyaGyan Sandhi Punctuation"
 
 for code in $EXPECTED_CODES; do
   # Check JS CATEGORY_COLORS has this key

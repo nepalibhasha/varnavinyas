@@ -111,7 +111,7 @@ Keep `crates/prakriya/src/correction_table.rs` from becoming a second rule engin
 ### 5. Evaluation And Fixture Coverage
 
 - [ ] Resolve the 21 entries in `docs/tests/needs_review.toml` into either `gold.toml`, explicit deferrals, or source-policy notes.
-- [ ] Expand `docs/tests/grammar_sentences.toml`; it currently has only 7 sentence fixtures and two disabled expectations.
+- [ ] Expand `docs/tests/grammar_sentences.toml`; it currently has 14 sentence fixtures and two disabled expectations.
 - [ ] Decide whether to promote, keep suppressed, or remove disabled low-confidence grammar expectations:
   - `ergative-le-intransitive`
   - `genitive-mismatch-plural`
