@@ -48,6 +48,15 @@
           "default": false,
           "description": "Also check plaintext files. When false, only .np (Nepali) files are checked."
         },
+        "varnavinyas.orthographyMode": {
+          "type": "string",
+          "enum": [
+            "academy-strict",
+            "common-editorial"
+          ],
+          "default": "academy-strict",
+          "description": "Orthography policy for reviewed common-vs-strict forms. Academy-strict reports them as errors; common-editorial reports them as optional variants."
+        },
         "varnavinyas.punctuationMode": {
           "type": "string",
           "enum": [
