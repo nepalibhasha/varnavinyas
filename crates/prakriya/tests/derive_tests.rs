@@ -1863,3 +1863,29 @@ fn o14_ka_i_9_ti_dhi_ni_ti_pi_final_hrasva() {
         p.steps
     );
 }
+
+#[test]
+fn ka_u_1_aniya_iiya_iin_medial_dirgha_and_guards() {
+    for (wrong, expected) in [
+        ("जातिय", "जातीय"),
+        ("केन्द्रिय", "केन्द्रीय"),
+        ("माननिय", "माननीय"),
+        ("नविन", "नवीन"),
+        ("प्राचिन", "प्राचीन"),
+        ("युगिन", "युगीन"),
+    ] {
+        let p = derive(wrong);
+        assert_eq!(p.output, expected, "{wrong}");
+        assert!(
+            has_varna_niyam_code(&p, "3(क)(उ)-1"),
+            "Expected 3(क)(उ)-1 citation for {wrong}, got: {:?}",
+            p.steps
+        );
+    }
+
+    for valid in ["राष्ट्रिय", "क्षत्रिय", "प्रिय", "सक्रिय", "कठिन"]
+    {
+        let p = derive(valid);
+        assert!(p.is_correct, "{valid} must remain clean, got {:?}", p.steps);
+    }
+}

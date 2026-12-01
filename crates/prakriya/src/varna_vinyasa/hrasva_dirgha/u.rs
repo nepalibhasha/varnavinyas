@@ -136,6 +136,42 @@ pub fn rule_suffix_preserves_dirgha(input: &str) -> Option<Prakriya> {
         }
     }
 
+    let lex = varnavinyas_kosha::kosha();
+    if lex.contains(input) || lex.lookup(input).is_some() {
+        return None;
+    }
+
+    // Academy 3(क)(उ)-1: अनीय, ईय, ईन प्रत्यय लागेका तत्सम शब्दमा बिचमा दीर्घ हुन्छ।
+    for &(wrong_suffix, correct_suffix, desc) in &[
+        ("िय", "ीय", "अनीय/ईय प्रत्यय लागेका तत्सम शब्दमा बिचमा दीर्घ हुन्छ"),
+        ("िन", "ीन", "ईन प्रत्यय लागेका तत्सम शब्दमा बिचमा दीर्घ हुन्छ"),
+    ] {
+        if let Some(stem) = input.strip_suffix(wrong_suffix) {
+            if stem.chars().count() < 2 {
+                continue;
+            }
+            let output = format!("{stem}{correct_suffix}");
+            if let Some(entry) = lex.lookup(&output) {
+                let supported_origin = matches!(classify(&output), Origin::Tatsam)
+                    || entry.pos.contains("+ईय]")
+                    || entry.pos.contains("+ईन]")
+                    || entry.pos.contains("+अनीय]");
+                if lex.is_correction_target(&output) && supported_origin {
+                    return Some(Prakriya::corrected(
+                        input,
+                        &output,
+                        vec![Step::new(
+                            Rule::VarnaVinyasNiyam("3(क)(उ)-1"),
+                            desc,
+                            input,
+                            &output,
+                        )],
+                    ));
+                }
+            }
+        }
+    }
+
     None
 }
 
