@@ -107,7 +107,7 @@ Keep `crates/prakriya/src/correction_table.rs` from becoming a second rule engin
 - [ ] Section 3(ख): broaden chandrabindu/shirbindu/panchham coverage, especially non-tatsam over-Sanskritized variants where pronunciation-based inference is currently conservative.
 - [ ] Section 3(ग): harden exception handling for `श/ष/स`, `ब/व`, `य/ए`, `ऋ/रि`, `क्ष/छ्य`, and `ज्ञ/ग्या/ग्याँ` so rule fallbacks do not flag valid inflected or derivational forms.
 - [ ] Section 3(ङ): continue halanta/ajanta context handling for ambiguous imperative-like forms and productive verb paradigms; PS loanword-ajanta example coverage is implemented through `data/rule_inventories/ajanta_halanta.tsv`, but broad origin-gated generalization remains deferred.
-- [ ] Section 5: keep punctuation stable, but add broader positive/negative examples from the notice document for quote, slash, abbreviation, hyphen, ellipsis, and spacing behavior.
+- [x] Section 5: keep punctuation stable, and expand positive/negative examples from the notice document for quote, slash, abbreviation, hyphen, ellipsis, and spacing behavior (`crates/lekhya/tests/section5_fixtures.rs`).
 - [x] Section 3(च): document glyph/font/handwriting scope separately from automatic spelling correction; textual conjunct inspection belongs to `akshar`.
 
 ### 5. Evaluation And Fixture Coverage
