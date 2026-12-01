@@ -16,8 +16,64 @@ pub fn derive(input: &str) -> Prakriya {
         return Prakriya::correct("");
     }
 
-    if let Some(hit) = collect_rule_hits(input).into_iter().next() {
+    if let std::borrow::Cow::Owned(lookup) = varnavinyas_akshar::orthographic_lookup_form(input) {
+        let mut prakriya = derive(&lookup);
+        prakriya.input = input.to_string();
+        if prakriya.is_correct {
+            prakriya.output = input.to_string();
+        } else if let Some(first) = prakriya.steps.first_mut() {
+            first.before = input.to_string();
+        }
+        return prakriya;
+    }
+
+    // Fast path: correction-table hits have priority 0 and are never suppressed.
+    if let Some(hit) = try_correction_table_hit(input) {
         return hit.into_prakriya();
+    }
+
+    // Scan priority-sorted pattern rules and return as soon as the winner is
+    // provably settled (matches `collect_rule_hits(input).into_iter().next()`).
+    let mut pending_fallback: Option<RuleHit> = None;
+    let mut first_non_fallback: Option<RuleHit> = None;
+
+    for rule in runtime::pattern_rules() {
+        let Some(p) = (rule.apply)(input) else {
+            continue;
+        };
+        let hit = RuleHit {
+            spec_id: Some(rule.spec.id),
+            priority: rule.spec.priority,
+            category: rule.spec.category,
+            kind: rule.spec.kind,
+            prakriya: p.with_metadata(rule.spec.category, rule.spec.kind),
+        };
+
+        if is_broad_fallback(&hit) {
+            if pending_fallback.is_none() {
+                pending_fallback = Some(hit);
+            }
+            continue;
+        }
+
+        match &pending_fallback {
+            None => return hit.into_prakriya(),
+            Some(fallback) => {
+                let suppresses_fallback = fallback.prakriya.output == hit.prakriya.output;
+                if first_non_fallback.is_none() {
+                    first_non_fallback = Some(hit);
+                }
+                if suppresses_fallback {
+                    return first_non_fallback
+                        .expect("non-fallback hit just stored")
+                        .into_prakriya();
+                }
+            }
+        }
+    }
+
+    if let Some(fallback) = pending_fallback {
+        return fallback.into_prakriya();
     }
 
     // No correction needed — word is considered correct
@@ -234,6 +290,50 @@ mod tests {
             hits[0].prakriya.steps[0].rule,
             Rule::VarnaVinyasNiyam("3(क)(ऊ)-3")
         );
+    }
+
+    #[test]
+    fn derive_fast_path_matches_top_collect_rule_hit() {
+        let samples = [
+            "",
+            "नेपाल",
+            "राजनैतिक",
+            "बिद्वान",
+            "तिथीमीति",
+            "सूमार्ग",
+            "अभीमान",
+            "ऊन्नाइस",
+            "कीसान",
+            "भाउजु",
+            "नेपालि",
+            "श्रृङ्गार",
+            "पुर्\u{200d}याउने",
+            "गल्ति",
+        ];
+        for word in samples {
+            let expected = collect_rule_hits(word)
+                .into_iter()
+                .next()
+                .map(RuleHit::into_prakriya)
+                .unwrap_or_else(|| Prakriya::correct(word));
+            let actual = derive(word);
+            assert_eq!(actual.input, expected.input, "input mismatch for {word}");
+            assert_eq!(actual.output, expected.output, "output mismatch for {word}");
+            assert_eq!(
+                actual.is_correct, expected.is_correct,
+                "is_correct mismatch for {word}"
+            );
+            assert_eq!(
+                actual.category, expected.category,
+                "category mismatch for {word}"
+            );
+            assert_eq!(actual.kind, expected.kind, "kind mismatch for {word}");
+            assert_eq!(
+                step_signatures(&actual.steps),
+                step_signatures(&expected.steps),
+                "steps mismatch for {word}"
+            );
+        }
     }
 
     /// Guard against silent omissions: every known rule ID must be present in the registry.
