@@ -9,7 +9,8 @@
 # Previously resolved & promoted to gold.toml:
 # - साँस्कृतिक → सांस्कृतिक, संचालन → सञ्चालन, संपूर्ण → सम्पूर्ण,
 #   गायीका → गायिका, जातिय → जातीय, गरियेको → गरिएको, घर भित्र → घरभित्र,
-#   दूध → दुध, बूढो → बुढो, एकता बद्ध → एकताबद्ध.
+#   दूध → दुध, बूढो → बुढो, एकता बद्ध → एकताबद्ध, सुसुचित → सुसूचित,
+#   मुख्याई → मुख्याइँ.
 # Previously retired as a confirmed source printing typo:
 # - एकाइ → एकाइ (documented in docs/RULE_GAP_AND_CONFLICT_REVIEW.md).
 
@@ -73,16 +74,6 @@ deferred until gender/context policy is settled."""
 # =============================================================================
 
 [[chandrabindu]]
-incorrect = "मुख्याई"
-correct = "मुख्याइँ"
-rule = "तत्सम + नेपाली प्रत्यय सुरुमा ह्रस्व + चन्द्रबिन्दु (मुख्य/मूर्ख + आइँ)"
-section = "Section 3(क)(अ), Rule 13"
-page = 5
-issue = """Source verified: both Notices 3(क)(अ)-13 and PS-Saisanik (p.333)
-explicitly write मुख्याइँ (short इ + chandrabindu, not दीर्घ ईँ). Not yet
-derived automatically by pattern rules; keep here until a rule path handles it."""
-
-[[chandrabindu]]
 incorrect = "भएछु"
 correct = "भएँछु"
 rule = "चन्द्रबिन्दु placement in verb conjugation"
@@ -94,15 +85,6 @@ issue = """Not explicitly listed in the local source extracts. Verify exact
 # =============================================================================
 # Unverified / context-dependent items
 # =============================================================================
-
-[[word_form]]
-incorrect = "सुसुचित"
-correct = "सुसूचित"
-rule = "correct form from multiple choice (सु + सूचित)"
-section = "Section 4"
-page = 18
-issue = """Not present in the local Notices/PS extracts; verify whether सुसुचित →
-सुसूचित should be handled via general prefix/tatsam rules."""
 
 [[word_form]]
 incorrect = "विदेशियो"

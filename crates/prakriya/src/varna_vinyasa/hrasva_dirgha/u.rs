@@ -34,6 +34,15 @@ pub const SPEC_SU_PREFIX_PRESERVES_DIRGHA: RuleSpec = RuleSpec {
     examples: &[("सुक्ति", "सूक्ति"), ("सुक्त", "सूक्त")],
 };
 
+pub const SPEC_PREFIXED_TATSAM_DIRGHA: RuleSpec = RuleSpec {
+    id: "hd-prefixed-tatsam-dirgha",
+    category: RuleCategory::HrasvaDirgha,
+    kind: DiagnosticKind::Error,
+    priority: 216,
+    citation: Rule::VarnaVinyasNiyam("3(क)(ई)-1"),
+    examples: &[("सुसुचित", "सुसूचित"), ("अमुल्य", "अमूल्य")],
+};
+
 pub const SPEC_SUFFIX_PRESERVES: RuleSpec = RuleSpec {
     id: "hd-suffix-preserves",
     category: RuleCategory::HrasvaDirgha,
@@ -109,6 +118,77 @@ pub fn rule_su_prefix_preserves_dirgha(input: &str) -> Option<Prakriya> {
             &output,
         )],
     ))
+}
+
+pub fn rule_prefixed_tatsam_dirgha(input: &str) -> Option<Prakriya> {
+    const PREFIXES: &[&str] = &[
+        "प्रति",
+        "अभि",
+        "अधि",
+        "अनु",
+        "अति",
+        "परि",
+        "उप",
+        "सम्",
+        "महा",
+        "अन",
+        "सु",
+        "कु",
+        "वि",
+        "नि",
+        "प्र",
+        "सं",
+        "अ",
+    ];
+
+    if rule_su_prefix_preserves_dirgha(input).is_some() {
+        return None;
+    }
+
+    let lex = varnavinyas_kosha::kosha();
+    if lex.contains(input) || lex.lookup(input).is_some() {
+        return None;
+    }
+
+    for &prefix in PREFIXES {
+        let Some(rest) = input.strip_prefix(prefix) else {
+            continue;
+        };
+        if rest.chars().count() < 2 {
+            continue;
+        }
+        let Some(dirgha_rest) = hrasva_helpers::initial_hrasva_to_dirgha(rest) else {
+            continue;
+        };
+        let output = format!("{prefix}{dirgha_rest}");
+        if output == input {
+            continue;
+        }
+        if !lex.is_correction_target(&output)
+            || lex.lookup(&output).is_none()
+            || lex.lookup(&dirgha_rest).is_none()
+        {
+            continue;
+        }
+        if !matches!(classify(&dirgha_rest), Origin::Tatsam)
+            || !matches!(classify(&output), Origin::Tatsam)
+        {
+            continue;
+        }
+
+        return Some(Prakriya::corrected(
+            input,
+            &output,
+            vec![Step::new(
+                Rule::VarnaVinyasNiyam("3(क)(ई)-1"),
+                "संस्कृत उपसर्गपछि आउने तत्सम मूल शब्दको सुरुको दीर्घ ई/ऊ यथावत् रहन्छ",
+                input,
+                &output,
+            )],
+        ));
+    }
+
+    None
 }
 
 pub fn rule_suffix_preserves_dirgha(input: &str) -> Option<Prakriya> {

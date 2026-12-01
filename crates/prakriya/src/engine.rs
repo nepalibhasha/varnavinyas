@@ -410,6 +410,7 @@ mod tests {
             "hd-verb-hrasva",
             "hd-suffix-nu",
             "hd-suffix-eli",
+            "hd-prefixed-tatsam-dirgha",
             "hd-initial-tatsam-dirgha",
             "hd-su-prefix-preserves-dirgha",
             "hd-suffix-preserves",

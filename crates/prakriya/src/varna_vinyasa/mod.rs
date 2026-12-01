@@ -120,6 +120,10 @@ fn ka_rules() -> Vec<PatternRule> {
             apply: hrasva_dirgha::rule_final_hrasva_endings,
         },
         PatternRule {
+            spec: hrasva_dirgha::SPEC_PREFIXED_TATSAM_DIRGHA,
+            apply: hrasva_dirgha::rule_prefixed_tatsam_dirgha,
+        },
+        PatternRule {
             spec: hrasva_dirgha::SPEC_INITIAL_TATSAM_DIRGHA,
             apply: hrasva_dirgha::rule_initial_tatsam_dirgha,
         },

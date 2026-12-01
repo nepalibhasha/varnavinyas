@@ -50,10 +50,10 @@ pub use ps_abbreviations::{
     rule_ps_abbreviation_hrasva,
 };
 pub use u::{
-    SPEC_INITIAL_TATSAM_DIRGHA, SPEC_SU_PREFIX_PRESERVES_DIRGHA,
+    SPEC_INITIAL_TATSAM_DIRGHA, SPEC_PREFIXED_TATSAM_DIRGHA, SPEC_SU_PREFIX_PRESERVES_DIRGHA,
     SPEC_SUFFIX_FAMILY_PRESERVES_DIRGHA, SPEC_SUFFIX_PRESERVES, rule_initial_tatsam_dirgha,
-    rule_su_prefix_preserves_dirgha, rule_suffix_family_preserves_dirgha,
-    rule_suffix_preserves_dirgha,
+    rule_prefixed_tatsam_dirgha, rule_su_prefix_preserves_dirgha,
+    rule_suffix_family_preserves_dirgha, rule_suffix_preserves_dirgha,
 };
 pub use uu::{
     SPEC_DIRGHA_ENDINGS, SPEC_FINAL_ADJECTIVE_DIRGHA, SPEC_FINAL_II_SUFFIX_DIRGHA,

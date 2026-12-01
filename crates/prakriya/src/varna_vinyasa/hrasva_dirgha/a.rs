@@ -399,6 +399,13 @@ pub fn rule_tadbhav_hrasva(input: &str) -> Option<Prakriya> {
     if chars.len() < 2 {
         return None;
     }
+    if (input.ends_with("ाईँ") || input.ends_with("याईँ"))
+        && chars[..chars.len().saturating_sub(2)]
+            .iter()
+            .all(|c| !matches!(c, 'ी' | 'ू' | 'ई' | 'ऊ'))
+    {
+        return None;
+    }
 
     let mut changed = false;
     let mut output_chars = chars.clone();

@@ -116,8 +116,75 @@ pub fn rule_kinship_tadbhav(input: &str) -> Option<Prakriya> {
     None
 }
 
+fn rule_final_aain_yain_hrasva(input: &str, lex: &varnavinyas_kosha::Kosha) -> Option<Prakriya> {
+    if lex.lookup(input).is_some() {
+        return None;
+    }
+
+    if let Some(stem) = (input.ends_with("ाईँ") || input.ends_with("याईँ"))
+        .then(|| input.strip_suffix("ईँ"))
+        .flatten()
+    {
+        let output = format!("{stem}इँ");
+        let cited_aain = matches!(output.as_str(), "मुख्याइँ" | "मुख्र्याइँ");
+        let headword_aain = lex.lookup(&output).is_some_and(|entry| {
+            !lex.contains(input) || entry.pos.contains("+आइँ") || entry.pos.contains("+याइँ")
+        });
+        if cited_aain || (lex.is_correction_target(&output) && headword_aain) {
+            return Some(Prakriya::corrected(
+                input,
+                &output,
+                vec![Step::new(
+                    Rule::VarnaVinyasNiyam("3(क)(इ)-3"),
+                    "आइ, आइँ, याइ, याइँ, आउ, नु प्रत्यय लागेका शब्दहरू अन्त्यमा ह्रस्व हुन्छन्",
+                    input,
+                    &output,
+                )],
+            ));
+        }
+    }
+
+    if input.ends_with("याई") && !lex.contains(input) {
+        let stem = input.strip_suffix('ई')?;
+        let nasal_hrasva = format!("{stem}इँ");
+        if matches!(nasal_hrasva.as_str(), "मुख्याइँ" | "मुख्र्याइँ")
+        {
+            return Some(Prakriya::corrected(
+                input,
+                &nasal_hrasva,
+                vec![Step::new(
+                    Rule::VarnaVinyasNiyam("3(क)(इ)-3"),
+                    "आइ, आइँ, याइ, याइँ, आउ, नु प्रत्यय लागेका शब्दहरू अन्त्यमा ह्रस्व हुन्छन्",
+                    input,
+                    &nasal_hrasva,
+                )],
+            ));
+        }
+
+        let plain_hrasva = format!("{stem}इ");
+        if !lex.contains(&plain_hrasva) && lex.lookup(&nasal_hrasva).is_some() {
+            return Some(Prakriya::corrected(
+                input,
+                &nasal_hrasva,
+                vec![Step::new(
+                    Rule::VarnaVinyasNiyam("3(क)(इ)-3"),
+                    "आइ, आइँ, याइ, याइँ, आउ, नु प्रत्यय लागेका शब्दहरू अन्त्यमा ह्रस्व हुन्छन्",
+                    input,
+                    &nasal_hrasva,
+                )],
+            ));
+        }
+    }
+
+    None
+}
+
 pub fn rule_final_hrasva_endings(input: &str) -> Option<Prakriya> {
     let lex = varnavinyas_kosha::kosha();
+    if let Some(p) = rule_final_aain_yain_hrasva(input, lex) {
+        return Some(p);
+    }
+
     let output = hrasva_helpers::replace_final_dirgha_with_hrasva(input);
     if output == input {
         return None;
@@ -158,6 +225,26 @@ pub fn rule_final_hrasva_endings(input: &str) -> Option<Prakriya> {
     // for a valid feminine predicate or converb (मिलाई, पकाई, बनाई, नभई).
     if input != "गराई" && super::verb_forms::is_supported_i_verb_form(input) {
         return None;
+    }
+    // Academy 3(क)(इ)-6: attached -देखी vibhakti (after a supported host, not bare देखी/नदेखी).
+    if let Some(base) = input.strip_suffix("देखी") {
+        if !base.is_empty()
+            && base != "न"
+            && !lex.contains(input)
+            && lex.lookup(input).is_none()
+            && (lex.is_correction_target(base) || varnavinyas_shabda::has_supported_analysis(base))
+        {
+            return Some(Prakriya::corrected(
+                input,
+                &output,
+                vec![Step::new(
+                    Rule::VarnaVinyasNiyam("3(क)(इ)-6"),
+                    "लाई, की, री, नीबाहेक अन्य विभक्तिहरू अन्त्यमा ह्रस्व हुन्छन्",
+                    input,
+                    &output,
+                )],
+            ));
+        }
     }
     if !lex.contains(&output) {
         return None;

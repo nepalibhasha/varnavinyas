@@ -690,7 +690,12 @@ pub(super) mod hrasva_helpers {
         // At the codepoint level, index 1 is often the first consonant's vowel sign,
         // so start from index 2 to avoid stealing initial-hrasva cases like
         // सूमार्ग/कीसान into medial rules.
-        for i in 2..chars.len() - 1 {
+        let end = if matches!(chars.last(), Some('ँ' | 'ं')) {
+            chars.len().saturating_sub(2)
+        } else {
+            chars.len() - 1
+        };
+        for i in 2..end {
             let replacement = match chars[i] {
                 'ी' => Some('ि'),
                 'ू' => Some('ु'),

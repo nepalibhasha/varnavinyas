@@ -2046,3 +2046,59 @@ fn ka_verb_sensitive_hrasva_subrules_and_false_positive_guards() {
         "bare छू without a verb stem must not trigger hd-verb-hrasva"
     );
 }
+
+#[test]
+fn prefixed_tatsam_dirgha_yain_hrasva_and_attached_dekhi_vibhakti() {
+    for (wrong, expected, code) in [
+        ("सुसुचित", "सुसूचित", "3(क)(ई)-1"),
+        ("अमुल्य", "अमूल्य", "3(क)(ई)-1"),
+        ("विभुषित", "विभूषित", "3(क)(ई)-1"),
+        ("मुख्याई", "मुख्याइँ", "3(क)(इ)-3"),
+        ("मुख्याईँ", "मुख्याइँ", "3(क)(इ)-3"),
+        ("अल्छ्याई", "अल्छ्याइँ", "3(क)(इ)-3"),
+        ("अल्छ्याईँ", "अल्छ्याइँ", "3(क)(इ)-3"),
+        ("लडाईँ", "लडाइँ", "3(क)(इ)-3"),
+        ("बसाईँ", "बसाइँ", "3(क)(इ)-3"),
+        ("घरदेखी", "घरदेखि", "3(क)(इ)-6"),
+        ("मदेखी", "मदेखि", "3(क)(इ)-6"),
+        ("हिजोदेखी", "हिजोदेखि", "3(क)(इ)-6"),
+        ("निम्ती", "निम्ति", "3(क)(इ)-6"),
+    ] {
+        let p = derive(wrong);
+        assert_eq!(p.output, expected, "{wrong}");
+        assert!(
+            has_varna_niyam_code(&p, code),
+            "Expected {code} citation for {wrong}, got: {:?}",
+            p.steps
+        );
+    }
+
+    // 3(क)(ई)-2 remains dedicated to सु + उ -> सू (e.g. सुक्ति -> सूक्ति).
+    let sukti = derive("सुक्ति");
+    assert_eq!(sukti.output, "सूक्ति");
+    assert!(has_varna_niyam_code(&sukti, "3(क)(ई)-2"));
+
+    for clean in [
+        "सुमार्ग",
+        "अनुपम",
+        "सुसूचित",
+        "मुख्याइँ",
+        "बसाइँ",
+        "लडाइँ",
+        "काहीँ",
+        "जाऊँ",
+        "गाऊँ",
+        "देखी",
+        "नदेखी",
+        "लागी",
+        "मलाई",
+        "घरदेखि",
+    ] {
+        let p = derive(clean);
+        assert!(
+            p.is_correct,
+            "{clean} must remain clean, got: {:?}",
+            p.steps
+        );
+    }
+}
