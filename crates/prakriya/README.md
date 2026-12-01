@@ -131,19 +131,16 @@ Owned by `src/varna_vinyasa/hrasva_dirgha.rs` and `src/varna_vinyasa/hrasva_dirg
 
 Implemented highlights:
 
-- `3(क)(अ)-1..7,10..13`: initial hrasva families for prefixes, `द्वि/त्रि`, names, aagantuk forms, pronouns, adjectives, numbers, avyaya, onomatopoeic words, tadbhav/deshaj/aagantuk fallback, and tatsam + Nepali suffixes.
-- `3(क)(आ)-1..6,9,10`: medial hrasva families.
-- `3(क)(ई)-1..2`: initial dirgha preservation for Sanskrit/tatsam and `सु`-upasarga families.
+- `3(क)(अ)-1..13`: initial hrasva families for prefixes, `द्वि/त्रि`, names, aagantuk forms, pronouns, adjectives, numbers, halanta roots (`किन्`), finite/participial verbs (`दिन्छ`), avyaya, onomatopoeic words, tadbhav/deshaj/aagantuk fallback, and tatsam + Nepali suffixes.
+- `3(क)(आ)-1..10`: medial hrasva families (including suffix-family generalization and active/passive verb forms `-उन्`/`-उँछ`/`-इस्`/`-इन्छ`).
+- `3(क)(ई)-1..2`: initial dirgha preservation for bare and prefixed Sanskrit/tatsam stems (`भूमि`, `सुसूचित`) and `सु`-upasarga `उ->ऊ` forms (`सूक्ति`).
 - `3(क)(उ)-1..2`: medial dirgha preservation for suffix and suffix-family patterns.
-- `3(क)(इ)-1..7,9`: final hrasva families.
+- `3(क)(इ)-1..9`: final hrasva families (including `-आइँ`/`-याइँ` forms like `मुख्याइँ`/`लडाइँ`, attached `-देखि` vibhakti, and `-नू+aux`/`-छू` verb forms).
 - `3(क)(ऊ)-1,2,3,5,7,8,9,11,12,13,14,15,16`: final dirgha families implemented directly or through shared final-class helpers.
 
 Known gaps:
 
-- `(क)(अ)-9`, `(क)(आ)-8`, and `(क)(इ)-8` now cover supported infinitive
-  families, passive इ forms, and joined `नुपर्ने` forms. Broader finite paradigms
-  and `(क)(अ)-8`/`(क)(आ)-7` still need stronger verb evidence. Bare imperatives
-  such as `पढ्नू` and `जानू` retain the school grammar’s long vowel.
+- `(क)(इ)-8` keeps bare imperatives such as `पढ्नू` and `जानू` long per the school grammar, and `3(क)(इ)-6` leaves ambiguous bare homographs such as `लागी`/`देखी` unflagged without syntax context.
 - `(क)(ऊ)-4/-6` now have reviewed source-example coverage; generalizing beyond
   those examples still needs stronger POS or semantic metadata. `(क)(ऊ)-10`
   still needs grammatical context when both spellings are valid lexical words.

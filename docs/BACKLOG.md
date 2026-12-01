@@ -15,7 +15,7 @@ The source policy remains: prefer explicit Academy rules, prefer `PS-Saisanik...
 
 - The previous “Next 4-8 Weeks” window is expired.
 - Current state now lives here instead of in a separate status page.
-- `docs/tests/gold.toml` now has 119 fixture entries, not the older 91-entry shape.
+- `docs/tests/gold.toml` now has 122 fixture entries, not the older 91-entry shape.
 - The old `अध्यन -> अध्ययन` implementation item is no longer open as an implementation bug: it exists in `docs/tests/gold.toml`, `crates/prakriya/src/correction_table.rs`, and the CLI flags it. The remaining work is source/audit cleanup because it is a stopgap, not a direct niyama derivation.
 - `parikshak` now has a corpus snapshot regression gate and a documented arbitration contract in `crates/parikshak/ARBITRATION.md`.
 - `kosha` now has lazy lexicon-tier overrides for attested forms that are unsafe as correction targets.
@@ -62,13 +62,13 @@ Focus on the rule gaps explicitly marked in `crates/prakriya/src/varna_vinyasa/h
   - [x] `3(क)(आ)-7`: बिचका क्रियापद (`-उन्`, `-उँछ`, `-इस्` optative/active forms)
   - [x] `3(क)(आ)-8`: कर्म/भाव वाच्यका क्रियापद (`-इनु`/`-इने`/`-इन`/`-िन्छ`/`-इयो`)
   - [x] `3(क)(इ)-8`: `नु`/`छु` प्रत्यय भएका क्रियापद (`-नू` + auxiliary compounds and `-छू` finite forms; bare `-नू` imperatives preserved)
-- [ ] Improve partially covered hrasva classes:
+- [x] Close attached-vibhakti `3(क)(इ)-6` coverage (explicit `निम्ति`, attached `-देखी -> -देखि`, and bare homograph guards for `देखी`/`लागी`/`लाई`), leaving only bare context-free `लागी` out of scope.
   - [x] `3(क)(आ)-2`: suffix-family coverage (generalized to lexicon-backed tatsam/suffix-tagged headwords with valid-dirgha and case-inflection guards)
-  - `3(क)(इ)-6`: विभक्ति final hrasva coverage
-- [ ] Close or explicitly document final-dirgha semantic blockers:
-  - `3(क)(ऊ)-4`: स्त्रीलिङ्गी विशेषण
-  - `3(क)(ऊ)-6`: ईकारान्त निर्जीव नाम
-  - `3(क)(ऊ)-10`: विध्यर्थक र स्त्रीलिङ्गी क्रियापद
+  - [x] `3(क)(इ)-6`: विभक्ति final hrasva coverage (`निम्ति` + attached `-देखी -> -देखि`, while protecting bare verb forms `देखी`/`लागी` and `लाई`)
+- [x] Explicitly document final-dirgha semantic/context blockers in `crates/prakriya/src/varna_vinyasa/hrasva_dirgha/uu.rs` and `data/rule_inventories/final_ii_semantic_classes.tsv`:
+  - `3(क)(ऊ)-4`: स्त्रीलिङ्गी विशेषण (reviewed examples implemented; semantic gender inference deferred)
+  - `3(क)(ऊ)-6`: ईकारान्त निर्जीव नाम (reviewed examples implemented; animacy metadata deferred)
+  - `3(क)(ऊ)-10`: विध्यर्थक र स्त्रीलिङ्गी क्रियापद (deferred where bare spellings depend on clause gender/imperative context)
 - [x] Add targeted tests for verb-sensitive numbered subrules (`derive_tests.rs` & `source_rules.rs`), including nearest false-positive examples.
 
 ### 2. Section 3(घ) / PS-Saisanik Spacing Consolidation
@@ -112,7 +112,7 @@ Keep `crates/prakriya/src/correction_table.rs` from becoming a second rule engin
 
 ### 5. Evaluation And Fixture Coverage
 
-- [ ] Resolve the remaining 11 entries in `docs/tests/needs_review.toml` into either `gold.toml`, explicit deferrals, or source-policy notes (9 verified entries promoted to `gold.toml`, including `दूध → दुध` and `बूढो → बुढो` via reviewed `data/lexicon_overrides.tsv` entries, and `एकाइ` retired as a confirmed source print defect).
+- [ ] Resolve the remaining 8 entries in `docs/tests/needs_review.toml` into either `gold.toml`, explicit deferrals, or source-policy notes (12 verified entries promoted to `gold.toml`, including `दूध → दुध`, `बूढो → बुढो`, `एकता बद्ध → एकताबद्ध`, `सुसुचित → सुसूचित`, and `मुख्याई → मुख्याइँ`, and `एकाइ` retired as a confirmed source print defect).
 - [x] Expand `docs/tests/grammar_sentences.toml`; now 24 sentence fixtures covering converbs, phrase style, samasa notes, and negative controls.
 - [x] Decide whether to promote, keep suppressed, or remove disabled low-confidence grammar expectations:
   - `ergative-le-intransitive`: retired dead heuristic pending clause/syntax analysis (negative fixture and suppression test preserved)
@@ -120,7 +120,7 @@ Keep `crates/prakriya/src/correction_table.rs` from becoming a second rule engin
 - [x] Expand reviewed compound evidence beyond the initial five interpretations;
   `docs/tests/samasa_gold.toml` now gates 18 reviewed winners across all six `SamasaType` classes and 20 negative cases.
 - [x] Expand `docs/tests/morph_gold.toml` beyond the initial MVP morphology set (`docs/tests/morph_gold.toml` now has 44 nominal, verbal, and polarity fixtures).
-- [ ] Add source-alignment tests that sample each numbered Academy subsection, not only known correction examples.
+- [x] Add source-alignment tests that sample each numbered Academy subsection, not only known correction examples (`crates/prakriya/tests/notices_alignment.rs` & `crates/parikshak/tests/notices_subsection_alignment.rs`).
 
 ## User-Facing And Release Work
 
