@@ -21,11 +21,12 @@ use joins::{
     add_generalized_padayog_subrule_9_samyogak_join, add_generalized_padayog_subrule_11_sarah_join,
 };
 use saishanik::{
-    add_generalized_saishanik_comparison_split, add_generalized_saishanik_ekarthi_join,
-    add_generalized_saishanik_gari_split, add_generalized_saishanik_institutional_split,
-    add_generalized_saishanik_jana_split, add_generalized_saishanik_middle_name_join,
-    add_generalized_saishanik_multiword_samasa_split, add_generalized_saishanik_namik_kriya_split,
-    add_generalized_saishanik_swarup_join, add_generalized_saishanik_title_name_split,
+    add_generalized_saishanik_bound_element_join, add_generalized_saishanik_comparison_split,
+    add_generalized_saishanik_ekarthi_join, add_generalized_saishanik_gari_split,
+    add_generalized_saishanik_institutional_split, add_generalized_saishanik_jana_split,
+    add_generalized_saishanik_middle_name_join, add_generalized_saishanik_multiword_samasa_split,
+    add_generalized_saishanik_namik_kriya_split, add_generalized_saishanik_swarup_join,
+    add_generalized_saishanik_title_name_split,
 };
 use splits::{
     add_generalized_padabiyog_subrule_2_vibhakti_pachhi_namayogi_split,
@@ -126,6 +127,7 @@ pub(crate) fn add_generalized_padayog_padabiyog_diagnostics(
     add_generalized_saishanik_swarup_join(text, tokens, blocked_spans, diagnostics);
     add_generalized_saishanik_middle_name_join(text, tokens, blocked_spans, diagnostics);
     add_generalized_saishanik_ekarthi_join(text, tokens, blocked_spans, diagnostics);
+    add_generalized_saishanik_bound_element_join(text, tokens, blocked_spans, diagnostics);
     add_generalized_saishanik_namik_kriya_split(text, tokens, blocked_spans, diagnostics);
     add_generalized_saishanik_gari_split(text, tokens, blocked_spans, diagnostics);
     add_generalized_saishanik_jana_split(text, tokens, blocked_spans, diagnostics);

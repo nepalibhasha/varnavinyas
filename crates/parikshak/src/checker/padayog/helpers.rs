@@ -50,6 +50,19 @@ pub(super) const TITLE_NAME_SPLIT_TOKENS: &[&str] =
     &["जिल्ला", "ताल", "नदी", "जाति", "समाज", "वर्ग", "धर्म", "महिना"];
 pub(super) const EKARTHI_JOIN_RIGHT_TOKENS: &[&str] =
     &["मन्त्री", "कामना", "यात्रा", "पुर", "कोट", "विद्यालय"];
+pub(super) const BOUND_ELEMENT_JOIN_RIGHT_TOKENS: &[&str] = &[
+    "बद्ध",
+    "पूर्वक",
+    "मूलक",
+    "परक",
+    "जनक",
+    "शील",
+    "प्रद",
+    "कारक",
+    "कारी",
+    "दायी",
+    "रत",
+];
 pub(super) const MULTIWORD_SAMASA_FINAL_TOKENS: &[&str] =
     &["आयोग", "प्राधिकरण", "महासङ्घ", "प्रतिष्ठान"];
 pub(super) const HYPHENATED_MULTIWORD_TAILS: &[(&str, &str, &str)] =

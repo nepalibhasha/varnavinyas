@@ -8,11 +8,12 @@ use crate::tokenizer::AnalyzedToken;
 use super::super::arbitration::overlaps_existing_span;
 use super::super::common::{is_devanagari_word, is_numeric_segment, is_word_boundary};
 use super::helpers::{
-    COMPARISON_SPLIT_TOKENS, EKARTHI_JOIN_RIGHT_TOKENS, INSTITUTIONAL_NAME_TAILS,
-    MULTIWORD_SAMASA_FINAL_TOKENS, NAMIK_KRIYA_SPLIT_TOKENS, TITLE_NAME_SPLIT_TOKENS,
-    candidate_is_authoritative_headword, candidate_is_name_like, candidate_is_supported,
-    has_same_rewrite, has_whitespace_gap, normalize_joined_word, render_multiword_samasa,
-    segment_multiword_samasa, split_compound_suffix, token_segments,
+    BOUND_ELEMENT_JOIN_RIGHT_TOKENS, COMPARISON_SPLIT_TOKENS, EKARTHI_JOIN_RIGHT_TOKENS,
+    INSTITUTIONAL_NAME_TAILS, MULTIWORD_SAMASA_FINAL_TOKENS, NAMIK_KRIYA_SPLIT_TOKENS,
+    TITLE_NAME_SPLIT_TOKENS, candidate_is_authoritative_headword, candidate_is_name_like,
+    candidate_is_supported, has_outer_case_marker, has_same_rewrite, has_whitespace_gap,
+    normalize_joined_word, render_multiword_samasa, segment_multiword_samasa,
+    split_compound_suffix, token_segments,
 };
 
 pub(super) fn add_generalized_saishanik_comparison_split(
@@ -424,6 +425,65 @@ pub(super) fn add_generalized_saishanik_ekarthi_join(
             category: DiagnosticCategory::ShuddhaTable,
             kind: DiagnosticKind::Error,
             confidence: 0.9,
+            alternate_reasons: Vec::new(),
+        });
+        blocked_spans.insert(span);
+    }
+}
+
+pub(super) fn add_generalized_saishanik_bound_element_join(
+    text: &str,
+    tokens: &[AnalyzedToken],
+    blocked_spans: &mut HashSet<(usize, usize)>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let segments = token_segments(text, tokens).collect::<Vec<_>>();
+
+    for pair in segments.windows(2) {
+        let (left, lstart, _) = pair[0];
+        let (right, _, rend) = pair[1];
+        if !has_whitespace_gap(text, pair[0], pair[1]) || text[lstart..rend].contains('\n') {
+            continue;
+        }
+        if !is_devanagari_word(left) || !is_devanagari_word(right) || is_numeric_segment(left) {
+            continue;
+        }
+        if !BOUND_ELEMENT_JOIN_RIGHT_TOKENS.contains(&right) {
+            continue;
+        }
+        if left.chars().count() < 2 || has_outer_case_marker(left) {
+            continue;
+        }
+
+        let Some(normalized_left) = normalize_joined_word(left) else {
+            continue;
+        };
+        let correction = format!("{normalized_left}{right}");
+        if !candidate_is_authoritative_headword(&correction) {
+            continue;
+        }
+
+        let span = (lstart, rend);
+        if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
+            continue;
+        }
+        if !is_word_boundary(text, span.0, span.1) {
+            continue;
+        }
+        if correction == text[span.0..span.1] || has_same_rewrite(diagnostics, span, &correction) {
+            continue;
+        }
+
+        diagnostics.push(Diagnostic {
+            evidence: crate::DiagnosticEvidence::CuratedInventory,
+            span,
+            incorrect: text[span.0..span.1].to_string(),
+            correction,
+            rule: Rule::VarnaVinyasNiyam("3(घ)"),
+            explanation: "शैक्षणिक व्याकरण पदयोग (घ): आधार तत्त्वसँग समास हुँदा बद्ध प्रकृतिका वा प्रत्ययवत् शब्दको अंश जोडेर लेखिन्छ ।".to_string(),
+            category: DiagnosticCategory::ShuddhaTable,
+            kind: DiagnosticKind::Error,
+            confidence: 0.91,
             alternate_reasons: Vec::new(),
         });
         blocked_spans.insert(span);

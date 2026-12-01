@@ -309,3 +309,27 @@ fn saishanik_namik_kriya_gari_jana_reduplication_nipat_and_multiword_splits() {
         }
     }
 }
+
+#[test]
+fn saishanik_bound_element_padayog_joins_and_guards() {
+    for (incorrect, correction) in [
+        ("एकता बद्ध", "एकताबद्ध"),
+        ("समय बद्ध", "समयबद्ध"),
+        ("बल पूर्वक", "बलपूर्वक"),
+        ("सन्तोष जनक", "सन्तोषजनक"),
+        ("विकास शील", "विकासशील"),
+        ("कार्य रत", "कार्यरत"),
+        ("शिक्षा प्रद", "शिक्षाप्रद"),
+    ] {
+        assert_has_rewrite(incorrect, incorrect, correction, "पदयोग (घ)");
+    }
+
+    for clean in ["किताब बद्ध", "गाउँ शील", "एकताबद्ध", "समयबद्ध", "रामको जनक"]
+    {
+        let diags = check_text(clean);
+        assert!(
+            diags.iter().all(|d| !d.explanation.contains("पदयोग (घ)")),
+            "Expected no bound-element join for {clean}, got: {diags:?}"
+        );
+    }
+}

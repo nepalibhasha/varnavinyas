@@ -9,7 +9,7 @@
 # Previously resolved & promoted to gold.toml:
 # - साँस्कृतिक → सांस्कृतिक, संचालन → सञ्चालन, संपूर्ण → सम्पूर्ण,
 #   गायीका → गायिका, जातिय → जातीय, गरियेको → गरिएको, घर भित्र → घरभित्र,
-#   दूध → दुध, बूढो → बुढो.
+#   दूध → दुध, बूढो → बुढो, एकता बद्ध → एकताबद्ध.
 # Previously retired as a confirmed source printing typo:
 # - एकाइ → एकाइ (documented in docs/RULE_GAP_AND_CONFLICT_REVIEW.md).
 
@@ -112,15 +112,6 @@ section = "Exam Q5(च)"
 page = 18
 issue = """Exam Q5(च) gives four options (विदेशियो, विदेसियो, विदेशिय,
 विदेषियो) with no extracted answer key."""
-
-[[padayog]]
-incorrect = "एकता बद्ध"
-correct = "एकताबद्ध"
-rule = "padayog: bound compound"
-section = "Section 3(घ) — padayog"
-page = 14
-issue = """Not explicitly listed in the local source extracts; verify whether
--बद्ध compounds belong in a reviewed compound-joining inventory."""
 
 [[unverified]]
 incorrect = "दहिचाहीँ"
