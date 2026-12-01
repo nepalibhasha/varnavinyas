@@ -175,4 +175,13 @@ fn pronoun_alternates_require_independent_grammatical_evidence() {
         adjective.len() > 1,
         "distinct supported reasons must remain"
     );
+    let suffix_noun_hits: Vec<_> = collect_rule_hits("गायीका")
+        .into_iter()
+        .map(|h| h.prakriya.steps[0].rule.code())
+        .collect();
+    assert_eq!(
+        suffix_noun_hits,
+        vec!["3(क)(आ)-2"],
+        "medial suffix-family nouns should stay on 3(क)(आ)-2 without redundant 3(क)(आ)-3/4 alternates"
+    );
 }

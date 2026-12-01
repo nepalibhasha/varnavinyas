@@ -587,6 +587,7 @@ pub(super) mod hrasva_helpers {
             return false;
         };
         if has_specific_hrasva_prefix_structure(output)
+            || has_medial_hrasva_suffix_family(output)
             || !is_name_pos(output)
             || matches!(classify(output), Origin::Aagantuk)
             || is_kinship_dirgha_pattern(output)
@@ -609,6 +610,7 @@ pub(super) mod hrasva_helpers {
             return false;
         };
         if has_specific_hrasva_prefix_structure(output)
+            || has_medial_hrasva_suffix_family(output)
             || !is_name_pos(output)
             || matches!(classify(output), Origin::Aagantuk)
             || is_kinship_dirgha_pattern(output)
