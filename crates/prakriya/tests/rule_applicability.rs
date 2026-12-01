@@ -196,7 +196,9 @@ fn migrated_section3_forms_derive_via_pattern_rules_not_correction_table() {
         ("पहाडि", "पहाडी", "3(क)(ऊ)-8"),
         ("भनि", "भनी", "3(क)(ऊ)-14"),
         ("स्वीकार्नु", "स्विकार्नु", "3(क)(अ)-13"),
+        ("पूर्वेली", "पुर्वेली", "3(क)(अ)-13"),
         ("पुर्वी", "पूर्वी", "3(क)(उ)-1"),
+        ("पुर्वीय", "पूर्वीय", "3(क)(उ)-1"),
         ("सिँह", "सिंह", "3(ख)(आ)-1"),
         ("सँवाद", "संवाद", "3(ख)(आ)-1"),
         ("सासन", "शासन", "3(ग)(अ)-तत्सम-lex"),
@@ -226,4 +228,21 @@ fn migrated_section3_forms_derive_via_pattern_rules_not_correction_table() {
             p.steps
         );
     }
+
+    // Valid lexicon words ending in -ेली or -नु must not trigger suffix-hrasva rules.
+    for valid in ["सुदूरपश्चिमेली", "फुपूचेली", "पानीसिस्नु", "पुतलीफर्काउनु"]
+    {
+        assert_eq!(
+            derive(valid).output,
+            valid,
+            "valid lexicon word {valid} should not be rewritten"
+        );
+    }
+
+    // Derived -एली forms must not emit a spurious 3(क)(अ)-3 underived-noun alternate.
+    let purveli_codes: Vec<_> = collect_rule_hits("पूर्वेली")
+        .into_iter()
+        .map(|h| h.prakriya.steps[0].rule.code())
+        .collect();
+    assert_eq!(purveli_codes, vec!["3(क)(अ)-13"]);
 }

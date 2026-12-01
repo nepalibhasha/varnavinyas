@@ -239,6 +239,7 @@ pub fn rule_initial_name_hrasva(input: &str) -> Option<Prakriya> {
         || hrasva_helpers::is_initial_hrasva_number(&output)
         || hrasva_helpers::is_initial_hrasva_avyaya(&output)
         || hrasva_helpers::is_initial_hrasva_onomatopoeic(&output)
+        || rule_suffix_eli_hrasva(input).is_some()
     {
         return None;
     }
@@ -298,6 +299,10 @@ pub fn rule_suffix_nu_hrasva(input: &str) -> Option<Prakriya> {
     if !input.contains('ी') {
         return None;
     }
+    let lex = varnavinyas_kosha::kosha();
+    if lex.contains(input) {
+        return None;
+    }
 
     let suffix_start = input.rfind("कार्नु").or_else(|| input.rfind("नु"))?;
     let prefix_part = &input[..suffix_start];
@@ -334,6 +339,10 @@ pub fn rule_suffix_eli_hrasva(input: &str) -> Option<Prakriya> {
         return None;
     }
     if !input.contains('ू') {
+        return None;
+    }
+    let lex = varnavinyas_kosha::kosha();
+    if lex.contains(input) {
         return None;
     }
 

@@ -51,7 +51,7 @@ but production decisions remain in code and reviewed inventories.
 - Section 3 `(ङ)` includes inventory-backed ajanta coverage for the Notice example lists and the `PS-Saisanik` loanword-ajanta examples such as `कोट् -> कोट`.
 - Ambiguous bare root/imperative pairs such as `हेर` / `हेर्` are preserved and explained through word-analysis notes until grammatical context can resolve the choice.
 - The Section 3 `(क)(ऊ)-1` ई-suffix explanation requires reviewed derivational evidence in `data/rule_inventories/ii_suffix_derivatives.tsv`. Mechanical suffix stripping alone does not establish the rule's applicability; pronouns retain their specific vowel-length rule.
-- Section 4 is not simply a lexicon lookup. `correction_table.rs` currently contains 60 entries: 38 Section 4-style entries, 21 rule-backed holdouts, and 1 documented stopgap. See `crates/prakriya/README.md`.
+- Section 4 is not simply a lexicon lookup. `correction_table.rs` currently contains 58 entries: 38 Section 4-style entries, 19 rule-backed holdouts, and 1 documented stopgap. See `crates/prakriya/README.md`.
 - `तिर्यक्`, comparison spacing, institutional/title splits, and similar school-grammar phrase behavior should be first-class checker rules, not correction-table growth.
 
 ## Numbered Coverage And Dependencies

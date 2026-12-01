@@ -402,22 +402,6 @@ pub static CORRECTION_TABLE: LazyLock<Vec<(&'static str, CorrectionEntry)>> = La
                 description: "स्त्रीलिङ्गी नामपदको अन्त्यमा दीर्घ ई हुन्छ",
             },
         ),
-        (
-            "पूर्वेली",
-            CorrectionEntry {
-                correct: "पुर्वेली",
-                rule: Rule::VarnaVinyasNiyam("3(क)-प्रत्यय-एली"),
-                description: "प्रत्यय -एली ले ह्रस्व: पूर्व + एली = पुर्वेली",
-            },
-        ),
-        (
-            "पुर्वीय",
-            CorrectionEntry {
-                correct: "पूर्वीय",
-                rule: Rule::VarnaVinyasNiyam("3(ई)-प्रत्यय-ईय"),
-                description: "प्रत्यय -ईय ले दीर्घ: पूर्व + ईय = पूर्वीय",
-            },
-        ),
         // =================================================================
         // चन्द्रबिन्दु entries (Section 3(ख))
         // =================================================================

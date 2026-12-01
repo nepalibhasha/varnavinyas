@@ -241,10 +241,10 @@ a dedicated automatic spelling-rule module. Meaning-dependent pairs such as
 
 Current inventory:
 
-- total correction-table entries: 60
+- total correction-table entries: 58
 - `Rule::ShuddhaAshuddha(...)` entries: 38
-- `Rule::VarnaVinyasNiyam(...)` entries: 21
-  - 8 have pattern-rule parity but remain table-backed for pinned fixtures, arbitration specificity, broad-fallback avoidance, or rule-priority ordering (`संघीय`, `सम्धिनि`, `तिथीमीति`, `मीलेको`, `मूखमा`, `हरु`, `पूर्वेली`, `पुर्वीय`; run `cargo test -p varnavinyas-prakriya audit_section3_correction_table_pattern_parity -- --ignored --nocapture` to inspect)
+- `Rule::VarnaVinyasNiyam(...)` entries: 19
+  - 6 have pattern-rule parity but remain table-backed for pinned fixtures, arbitration specificity, or broad-fallback avoidance (`संघीय`, `सम्धिनि`, `तिथीमीति`, `मीलेको`, `मूखमा`, `हरु`; run `cargo test -p varnavinyas-prakriya audit_section3_correction_table_pattern_parity -- --ignored --nocapture` to inspect)
   - 13 have no single-pass pattern-rule hit yet (`आउछ`, `छेत्र`, `जान्छौ`, `पीरो`, `पूतली`, `बगैचा`, `बिद्वान`, `भनीन`, `भाई`, `मीठो`, `वगैचामा`, `विवेकशिल`, `सन्सारमा`)
 - `Rule::Vyakaran(...)` stopgaps: 1
 
@@ -257,7 +257,7 @@ Current policy:
 Known rule-backed fixtures that now flow through rule paths instead of direct table entries:
 
 - Section 4 / earlier migrations: `संसद`, `परिषद`, `फाउण्डेसन`, `झण्डा`, `इण्डिया`
-- Section 3 migrations: `व्यवहारिक`, `दैनीकी`, `अनुभूती`, `खुर्सानि`, `पहाडि`, `भनि`, `स्वीकार्नु`, `पुर्वी`, `सिँह`, `सँवाद`, `सासन`, `सेष`, `एशिया`, `रिषि`, `रितु`, `क्रिति`, `रिषिमुनि`, `एथार्थ`, `यकता`, `लछ्य`, `इक्षा`
+- Section 3 migrations: `व्यवहारिक`, `दैनीकी`, `अनुभूती`, `खुर्सानि`, `पहाडि`, `भनि`, `स्वीकार्नु`, `पूर्वेली`, `पुर्वी`, `पुर्वीय`, `सिँह`, `सँवाद`, `सासन`, `सेष`, `एशिया`, `रिषि`, `रितु`, `क्रिति`, `रिषिमुनि`, `एथार्थ`, `यकता`, `लछ्य`, `इक्षा`
 
 Tracked stopgaps and holdouts:
 

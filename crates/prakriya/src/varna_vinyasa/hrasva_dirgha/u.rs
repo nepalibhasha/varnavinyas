@@ -38,7 +38,7 @@ pub const SPEC_SUFFIX_PRESERVES: RuleSpec = RuleSpec {
     id: "hd-suffix-preserves",
     category: RuleCategory::HrasvaDirgha,
     kind: DiagnosticKind::Error,
-    priority: 220,
+    priority: 217,
     citation: Rule::VarnaVinyasNiyam("3(क)(उ)-1"),
     examples: &[("पुर्वी", "पूर्वी"), ("पुर्वीय", "पूर्वीय")],
 };
