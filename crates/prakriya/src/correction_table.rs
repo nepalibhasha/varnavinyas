@@ -64,14 +64,6 @@ pub static CORRECTION_TABLE: LazyLock<Vec<(&'static str, CorrectionEntry)>> = La
             },
         ),
         (
-            "व्यवहारिक",
-            CorrectionEntry {
-                correct: "व्यावहारिक",
-                rule: Rule::VarnaVinyasNiyam("3(क)-इक-प्रत्यय"),
-                description: "इक प्रत्ययमा आदिवृद्धि: व्यवहार + इक = व्यावहारिक",
-            },
-        ),
-        (
             "धैर्यता",
             CorrectionEntry {
                 correct: "धीरता",
@@ -379,14 +371,6 @@ pub static CORRECTION_TABLE: LazyLock<Vec<(&'static str, CorrectionEntry)>> = La
             },
         ),
         (
-            "दैनीकी",
-            CorrectionEntry {
-                correct: "दैनिकी",
-                rule: Rule::VarnaVinyasNiyam("3(क)-12"),
-                description: "तद्भव व्युत्पत्तिमा शब्दमध्यको स्वर ह्रस्व हुन्छ",
-            },
-        ),
-        (
             "भाई",
             CorrectionEntry {
                 correct: "भाइ",
@@ -411,22 +395,6 @@ pub static CORRECTION_TABLE: LazyLock<Vec<(&'static str, CorrectionEntry)>> = La
             },
         ),
         (
-            "अनुभूती",
-            CorrectionEntry {
-                correct: "अनुभूति",
-                rule: Rule::VarnaVinyasNiyam("3(क)"),
-                description: "तत्सम शब्द अनुभूति को अन्त्य ह्रस्व इमा हुन्छ",
-            },
-        ),
-        (
-            "खुर्सानि",
-            CorrectionEntry {
-                correct: "खुर्सानी",
-                rule: Rule::VarnaVinyasNiyam("3(ई)"),
-                description: "स्त्रीलिङ्गी नामपदको अन्त्यमा दीर्घ ई हुन्छ",
-            },
-        ),
-        (
             "सम्धिनि",
             CorrectionEntry {
                 correct: "सम्धिनी",
@@ -435,43 +403,11 @@ pub static CORRECTION_TABLE: LazyLock<Vec<(&'static str, CorrectionEntry)>> = La
             },
         ),
         (
-            "पहाडि",
-            CorrectionEntry {
-                correct: "पहाडी",
-                rule: Rule::VarnaVinyasNiyam("3(ई)"),
-                description: "विशेषण तथा स्थानबोधक शब्दको अन्त्यमा दीर्घ ई हुन्छ",
-            },
-        ),
-        (
-            "भनि",
-            CorrectionEntry {
-                correct: "भनी",
-                rule: Rule::VarnaVinyasNiyam("3(ई)"),
-                description: "असमापक क्रियामा अन्त्यमा दीर्घ ई हुन्छ",
-            },
-        ),
-        (
-            "स्वीकार्नु",
-            CorrectionEntry {
-                correct: "स्विकार्नु",
-                rule: Rule::VarnaVinyasNiyam("3(क)-प्रत्यय-नु"),
-                description: "प्रत्यय -नु ले ह्रस्व: स्वीकार + नु = स्विकार्नु",
-            },
-        ),
-        (
             "पूर्वेली",
             CorrectionEntry {
                 correct: "पुर्वेली",
                 rule: Rule::VarnaVinyasNiyam("3(क)-प्रत्यय-एली"),
                 description: "प्रत्यय -एली ले ह्रस्व: पूर्व + एली = पुर्वेली",
-            },
-        ),
-        (
-            "पुर्वी",
-            CorrectionEntry {
-                correct: "पूर्वी",
-                rule: Rule::VarnaVinyasNiyam("3(ई)-प्रत्यय-ई"),
-                description: "प्रत्यय -ई ले दीर्घ: पूर्व + ई = पूर्वी",
             },
         ),
         (
@@ -485,22 +421,6 @@ pub static CORRECTION_TABLE: LazyLock<Vec<(&'static str, CorrectionEntry)>> = La
         // =================================================================
         // चन्द्रबिन्दु entries (Section 3(ख))
         // =================================================================
-        (
-            "सिँह",
-            CorrectionEntry {
-                correct: "सिंह",
-                rule: Rule::VarnaVinyasNiyam("3(ख)"),
-                description: "तत्सम शब्दमा शिरबिन्दु (ं) प्रयोग हुन्छ, चन्द्रबिन्दु (ँ) होइन",
-            },
-        ),
-        (
-            "सँवाद",
-            CorrectionEntry {
-                correct: "संवाद",
-                rule: Rule::VarnaVinyasNiyam("3(ख)"),
-                description: "तत्सम शब्दमा शिरबिन्दु (ं) प्रयोग हुन्छ, चन्द्रबिन्दु (ँ) होइन",
-            },
-        ),
         (
             "जान्छौ",
             CorrectionEntry {
@@ -537,30 +457,6 @@ pub static CORRECTION_TABLE: LazyLock<Vec<(&'static str, CorrectionEntry)>> = La
         // sha_sha_sa entries (Section 3(ग))
         // =================================================================
         (
-            "सासन",
-            CorrectionEntry {
-                correct: "शासन",
-                rule: Rule::VarnaVinyasNiyam("3(ग)"),
-                description: "तत्सम शब्दमा श (स होइन): शासन",
-            },
-        ),
-        (
-            "सेष",
-            CorrectionEntry {
-                correct: "शेष",
-                rule: Rule::VarnaVinyasNiyam("3(ग)"),
-                description: "तत्सम शब्दमा श (स होइन): शेष",
-            },
-        ),
-        (
-            "एशिया",
-            CorrectionEntry {
-                correct: "एसिया",
-                rule: Rule::VarnaVinyasNiyam("3(ग)"),
-                description: "आगन्तुक शब्दमा स (श होइन): एसिया",
-            },
-        ),
-        (
             "विवेकशिल",
             CorrectionEntry {
                 correct: "विवेकशील",
@@ -571,38 +467,6 @@ pub static CORRECTION_TABLE: LazyLock<Vec<(&'static str, CorrectionEntry)>> = La
         // =================================================================
         // ri_kri entries (Section 3(ग))
         // =================================================================
-        (
-            "रिषि",
-            CorrectionEntry {
-                correct: "ऋषि",
-                rule: Rule::VarnaVinyasNiyam("3(ग)-ऋ"),
-                description: "तत्सम शब्दमा ऋ (रि होइन): ऋषि",
-            },
-        ),
-        (
-            "रितु",
-            CorrectionEntry {
-                correct: "ऋतु",
-                rule: Rule::VarnaVinyasNiyam("3(ग)-ऋ"),
-                description: "तत्सम शब्दमा ऋ (रि होइन): ऋतु",
-            },
-        ),
-        (
-            "क्रिति",
-            CorrectionEntry {
-                correct: "कृति",
-                rule: Rule::VarnaVinyasNiyam("3(ग)-कृ"),
-                description: "तत्सम शब्दमा कृ (क्रि होइन): कृति",
-            },
-        ),
-        (
-            "रिषिमुनि",
-            CorrectionEntry {
-                correct: "ऋषिमुनि",
-                rule: Rule::VarnaVinyasNiyam("3(ग)-ऋ"),
-                description: "तत्सम समास: ऋषि + मुनि (ऋ, रि होइन)",
-            },
-        ),
         // =================================================================
         // हलन्त entries (Section 3(ङ))
         // =================================================================
@@ -620,41 +484,9 @@ pub static CORRECTION_TABLE: LazyLock<Vec<(&'static str, CorrectionEntry)>> = La
         // =================================================================
         // ya_e entries (Section 3(छ))
         // =================================================================
-        (
-            "एथार्थ",
-            CorrectionEntry {
-                correct: "यथार्थ",
-                rule: Rule::VarnaVinyasNiyam("3(छ)"),
-                description: "तत्सम शब्दमा य (ए होइन): यथार्थ",
-            },
-        ),
-        (
-            "यकता",
-            CorrectionEntry {
-                correct: "एकता",
-                rule: Rule::VarnaVinyasNiyam("3(छ)"),
-                description: "तत्सम शब्दमा ए (य होइन): एकता",
-            },
-        ),
         // =================================================================
         // ksha_chhya entries (Section 3(छ))
         // =================================================================
-        (
-            "लछ्य",
-            CorrectionEntry {
-                correct: "लक्ष्य",
-                rule: Rule::VarnaVinyasNiyam("3(छ)-क्ष"),
-                description: "तत्सम शब्दमा क्ष (छ होइन): लक्ष्य",
-            },
-        ),
-        (
-            "इक्षा",
-            CorrectionEntry {
-                correct: "इच्छा",
-                rule: Rule::VarnaVinyasNiyam("3(छ)-क्ष"),
-                description: "तत्सम शब्द इच्छा मा च्छ हुन्छ (क्ष होइन)",
-            },
-        ),
         (
             "छेत्र",
             CorrectionEntry {
@@ -738,6 +570,7 @@ mod tests {
         "बिदेश",
         "बिकास",
         "बिज्ञान",
+        "व्यवहारिक",
     ];
 
     #[test]

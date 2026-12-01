@@ -2122,10 +2122,10 @@ fn arbitration_punctuation_survives_next_to_word_error() {
 
 #[test]
 fn arbitration_same_span_same_correction_keeps_single_primary_diagnostic() {
-    let diags = check_text("व्यवहारिक");
+    let diags = check_text("दीदी");
     let matches = diags
         .iter()
-        .filter(|d| d.incorrect == "व्यवहारिक" && d.correction == "व्यावहारिक")
+        .filter(|d| d.incorrect == "दीदी" && d.correction == "दिदी")
         .collect::<Vec<_>>();
 
     assert_eq!(

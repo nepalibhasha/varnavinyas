@@ -185,3 +185,45 @@ fn pronoun_alternates_require_independent_grammatical_evidence() {
         "medial suffix-family nouns should stay on 3(क)(आ)-2 without redundant 3(क)(आ)-3/4 alternates"
     );
 }
+
+#[test]
+fn migrated_section3_forms_derive_via_pattern_rules_not_correction_table() {
+    let cases = [
+        ("व्यवहारिक", "व्यावहारिक", "3(क)"),
+        ("दैनीकी", "दैनिकी", "3(क)(आ)-3"),
+        ("अनुभूती", "अनुभूति", "3(क)(इ)-9"),
+        ("खुर्सानि", "खुर्सानी", "3(क)(ऊ)-3"),
+        ("पहाडि", "पहाडी", "3(क)(ऊ)-8"),
+        ("भनि", "भनी", "3(क)(ऊ)-14"),
+        ("स्वीकार्नु", "स्विकार्नु", "3(क)(अ)-13"),
+        ("पुर्वी", "पूर्वी", "3(क)(उ)-1"),
+        ("सिँह", "सिंह", "3(ख)(आ)-1"),
+        ("सँवाद", "संवाद", "3(ख)(आ)-1"),
+        ("सासन", "शासन", "3(ग)(अ)-तत्सम-lex"),
+        ("सेष", "शेष", "3(ग)(अ)-तत्सम-lex"),
+        ("एशिया", "एसिया", "3(ग)(अ)-9"),
+        ("रिषि", "ऋषि", "3(ग)(ई)-ऋ-1"),
+        ("रितु", "ऋतु", "3(ग)(ई)-ऋ-1"),
+        ("क्रिति", "कृति", "3(ग)(ई)-ऋ-1"),
+        ("रिषिमुनि", "ऋषिमुनि", "3(ग)(ई)-ऋ-1"),
+        ("एथार्थ", "यथार्थ", "3(ग)(इ)-य-4"),
+        ("यकता", "एकता", "3(ग)(इ)-ए-5"),
+        ("लछ्य", "लक्ष्य", "3(ग)(उ)-क्ष-1"),
+        ("इक्षा", "इच्छा", "3(ग)(उ)-छ्य-3"),
+    ];
+
+    for (input, expected, expected_code) in cases {
+        assert!(
+            !varnavinyas_prakriya::is_in_correction_table(input),
+            "{input} should flow through pattern rules instead of correction_table"
+        );
+        let p = derive(input);
+        assert_eq!(p.output, expected, "{input}");
+        assert_eq!(
+            p.steps[0].rule.code(),
+            expected_code,
+            "{input}: {:?}",
+            p.steps
+        );
+    }
+}
