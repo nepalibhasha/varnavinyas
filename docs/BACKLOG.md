@@ -15,7 +15,7 @@ The source policy remains: prefer explicit Academy rules, prefer `PS-Saisanik...
 
 - The previous “Next 4-8 Weeks” window is expired.
 - Current state now lives here instead of in a separate status page.
-- `docs/tests/gold.toml` now has 110 fixture entries, not the older 91-entry shape.
+- `docs/tests/gold.toml` now has 117 fixture entries, not the older 91-entry shape.
 - The old `अध्यन -> अध्ययन` implementation item is no longer open as an implementation bug: it exists in `docs/tests/gold.toml`, `crates/prakriya/src/correction_table.rs`, and the CLI flags it. The remaining work is source/audit cleanup because it is a stopgap, not a direct niyama derivation.
 - `parikshak` now has a corpus snapshot regression gate and a documented arbitration contract in `crates/parikshak/ARBITRATION.md`.
 - `kosha` now has lazy lexicon-tier overrides for attested forms that are unsafe as correction targets.
@@ -48,7 +48,9 @@ Completed in the September source audit:
 
 The source-indexed scope/dependency ledger is in `RULES.md`. Its context-dependent
 rows are dependencies for generalization, not blockers to reviewed inventory or
-fixture work. Joined/dotted abbreviation vowel normalization remains open.
+fixture work. Reviewed joined/dotted abbreviation vowel normalization is now
+backed by `data/rule_inventories/ps_abbreviations.tsv`; broader spaced-chain
+recognition remains open.
 
 ### 1. Section 3(क) Hrasva/Dirgha Closure
 

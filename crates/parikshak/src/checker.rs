@@ -5,7 +5,7 @@ use varnavinyas_prakriya::DiagnosticKind;
 use varnavinyas_prakriya::Rule;
 use varnavinyas_shabda::{best_analysis, has_supported_analysis};
 
-use crate::diagnostic::Diagnostic;
+use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence};
 use crate::tokenizer::{
     best_detachment_candidate, best_supported_detachment,
     should_prefer_whole_word_over_short_nipat_split, tokenize_analyzed,
@@ -214,6 +214,25 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
     // Word-level checks (suffix-aware: checks stem, spans full token)
     let tokens = tokenize_analyzed(text);
     let abbreviations = varnavinyas_lekhya::dotted_abbreviation_spans(text);
+    for &(start, end) in &abbreviations {
+        let abbr = &text[start..end];
+        if let Some(canonical) = varnavinyas_prakriya::normalize_dotted_abbreviation(abbr) {
+            let diag = Diagnostic {
+                evidence: DiagnosticEvidence::Exact,
+                span: (start, end),
+                incorrect: abbr.to_string(),
+                correction: canonical.to_string(),
+                rule: Rule::VarnaVinyasNiyam(varnavinyas_prakriya::PS_ABBREVIATION_RULE_CODE),
+                explanation: varnavinyas_prakriya::PS_ABBREVIATION_DOTTED_EXPLANATION.to_string(),
+                category: DiagnosticCategory::HrasvaDirgha,
+                kind: DiagnosticKind::Error,
+                confidence: 1.0,
+                alternate_reasons: Vec::new(),
+            };
+            blocked_spans.insert(diag.span);
+            collector.push(DiagnosticPass::Word, diag);
+        }
+    }
     for token in &tokens {
         if abbreviations
             .iter()

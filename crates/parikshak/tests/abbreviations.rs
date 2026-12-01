@@ -51,3 +51,72 @@ fn abbreviation_guard_does_not_hide_surrounding_errors() {
     // Standalone ordinary words still use the word rules; protection is contextual.
     assert_eq!(check_word("सी").unwrap().correction, "सि");
 }
+
+#[test]
+fn joined_ps_abbreviations_normalize_vowels_and_preserve_canonical_forms() {
+    for (wrong, expected) in [
+        ("बीबीसी", "बिबिसी"),
+        ("सीडीओ", "सिडिओ"),
+        ("सीडिओ", "सिडिओ"),
+        ("यूनेस्को", "युनेस्को"),
+        ("यूनिसेफ", "युनिसेफ"),
+        ("युनीसेफ", "युनिसेफ"),
+        ("पीएचडी", "पिएचडी"),
+        ("बीबीसीले", "बिबिसीले"),
+        ("यूनेस्कोको", "युनेस्कोको"),
+    ] {
+        let diag = check_word(wrong).unwrap_or_else(|| panic!("expected diagnostic for {wrong}"));
+        assert_eq!(diag.correction, expected, "{wrong}");
+        assert_eq!(diag.rule.code(), "3(क)-PS-Saisanik-(छ)", "{wrong}");
+        assert_eq!(
+            diag.category,
+            varnavinyas_parikshak::DiagnosticCategory::HrasvaDirgha
+        );
+    }
+
+    for canonical in ["बिबिसी", "सिडिओ", "युनेस्को", "युनिसेफ", "पिएचडी"]
+    {
+        assert!(
+            check_word(canonical).is_none(),
+            "canonical joined abbreviation {canonical} should not be flagged"
+        );
+        let analysis = varnavinyas_prakriya::analyze(canonical);
+        assert!(analysis.is_correct, "{canonical}");
+        assert!(
+            analysis
+                .rule_notes
+                .iter()
+                .any(|note| note.rule.code() == "3(क)-PS-Saisanik-(छ)"),
+            "expected accepted-form note for {canonical}: {analysis:?}"
+        );
+    }
+}
+
+#[test]
+fn dotted_ps_abbreviations_normalize_reviewed_vowels_without_affecting_nepali_abbreviations() {
+    for (text, wrong, expected) in [
+        ("बि.बि.सि. समाचार", "बि.बि.सि.", "बी.बी.सी."),
+        ("🙂 ‘बि.बि.सी.’ समाचार", "बि.बि.सी.", "बी.बी.सी."),
+        ("सि.डि.ओ. कार्यालय खुला छ।", "सि.डि.ओ.", "सी.डी.ओ."),
+        ("पि.एच.डि. उपाधि", "पि.एच.डि.", "पी.एच.डी."),
+        ("बि.बि.सि.ले समाचार भन्यो।", "बि.बि.सि.", "बी.बी.सी."),
+    ] {
+        let diagnostics = check_text_with_options(text, CheckOptions::default());
+        assert_eq!(diagnostics.len(), 1, "{text}: {diagnostics:?}");
+        let d = &diagnostics[0];
+        assert_eq!(d.incorrect, wrong, "{text}");
+        assert_eq!(d.correction, expected, "{text}");
+        assert_eq!(&text[d.span.0..d.span.1], wrong, "{text}");
+        assert_eq!(d.rule.code(), "3(क)-PS-Saisanik-(छ)", "{text}");
+        assert_eq!(
+            d.category,
+            varnavinyas_parikshak::DiagnosticCategory::HrasvaDirgha
+        );
+    }
+
+    for nepali_abbr in ["त्रि.वि.ले परीक्षा लियो।", "वि.सं. २०८१।", "प्रा.लि. दर्ता भयो।"]
+    {
+        let diagnostics = check_text_with_options(nepali_abbr, CheckOptions::default());
+        assert!(diagnostics.is_empty(), "{nepali_abbr}: {diagnostics:?}");
+    }
+}

@@ -79,7 +79,7 @@ lexical/morphological families, with generalization still bounded by evidence.
 | Notice `3(क)(ऊ)-10` | Some attested examples; class generalization deferred | Verb and grammatical-context evidence |
 | Notice `3(घ)` पदयोग `1,5..8,10,11` | Explicit examples exist; generalized forms remain TODOs | Prefixes, compound ranking, reduplication, coordination, verb complexes and semantic inventories |
 | Notice `3(घ)` पदवियोग `1,5,8,11..13` | Explicit examples exist; broad splitting remains deferred | Syntax, verb complexes, classifier/name inventories; baseline “each word separate” is not an independent rewrite |
-| PS abbreviation hrasva/dirgha `(छ)` | Compact dotted initials protected in spelling and punctuation, in both modes | Normalizing joined/dotted abbreviation vowels and broader spaced-chain recognition remain open |
+| PS abbreviation hrasva/dirgha `(छ)` | Compact dotted initials protected in both modes; reviewed joined/dotted vowel normalization in `data/rule_inventories/ps_abbreviations.tsv` | Broader spaced-chain recognition and unreviewed abbreviation generalization remain open |
 | PS tatsam final-उ `(छ)` | All 15 printed examples are reviewed exact targets, with correction and accepted-form explanations | Expansion requires reviewed source evidence; no blanket ऊ-shortening |
 | Notice `3(ङ)`, PS halanta/ajanta | Reviewed examples and loan families; ambiguous bare verbs retained | Context to distinguish bare roots/imperatives and productive verb forms |
 | Notice Section 4 phrase/sentence examples | Selected phrase corrections and optional suggestions | Syntax and meaning; word-table coverage does not imply sentence grammar coverage |

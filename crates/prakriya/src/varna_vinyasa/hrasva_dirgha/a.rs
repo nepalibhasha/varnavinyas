@@ -7,7 +7,7 @@ use varnavinyas_shabda::{Origin, classify, decompose};
 
 fn rule_protected_input(word: &str) -> bool {
     let lex = varnavinyas_kosha::kosha();
-    lex.is_rule_protected(word)
+    lex.is_rule_protected(word) || super::ps_abbreviations::is_joined_variant(word)
 }
 
 fn lexically_supported(word: &str) -> bool {

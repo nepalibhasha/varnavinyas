@@ -20,6 +20,10 @@ fn ka_rules() -> Vec<PatternRule> {
     vec![
         // 3(क) ह्रस्वदीर्घ वर्ण र मात्रा (इ, ई, ि, ी, उ, ऊ, ु, ू) को प्रयोगसम्बन्धी नियम
         PatternRule {
+            spec: hrasva_dirgha::SPEC_PS_ABBREVIATION_HRASVA,
+            apply: hrasva_dirgha::rule_ps_abbreviation_hrasva,
+        },
+        PatternRule {
             spec: hrasva_dirgha::SPEC_PREFIX_HRASVA,
             apply: hrasva_dirgha::rule_prefix_hrasva,
         },

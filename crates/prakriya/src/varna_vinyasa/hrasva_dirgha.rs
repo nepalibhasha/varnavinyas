@@ -5,6 +5,7 @@ mod final_ii_classes;
 mod helpers;
 mod i;
 mod ii_suffix;
+mod ps_abbreviations;
 mod ps_final_u;
 mod u;
 mod uu;
@@ -42,6 +43,12 @@ pub use aa::{
 pub use i::{
     SPEC_FINAL_HRASVA_ENDINGS, SPEC_KINSHIP, rule_final_hrasva_endings, rule_kinship_tadbhav,
 };
+pub use ps_abbreviations::{
+    DOTTED_EXPLANATION as PS_ABBREVIATION_DOTTED_EXPLANATION,
+    RULE_CODE as PS_ABBREVIATION_RULE_CODE, SPEC_PS_ABBREVIATION_HRASVA,
+    is_joined_variant as is_joined_abbreviation_variant, normalize_dotted_abbreviation,
+    rule_ps_abbreviation_hrasva,
+};
 pub use u::{
     SPEC_INITIAL_TATSAM_DIRGHA, SPEC_SU_PREFIX_PRESERVES_DIRGHA,
     SPEC_SUFFIX_FAMILY_PRESERVES_DIRGHA, SPEC_SUFFIX_PRESERVES, rule_initial_tatsam_dirgha,
@@ -62,6 +69,12 @@ pub(crate) fn accepted_form_note(word: &str) -> Option<crate::Explanation> {
         return Some(crate::Explanation::new(
             crate::Rule::VarnaVinyasNiyam(entry.rule_code),
             entry.explanation,
+        ));
+    }
+    if ps_abbreviations::is_reviewed_joined(word) {
+        return Some(crate::Explanation::new(
+            crate::Rule::VarnaVinyasNiyam(ps_abbreviations::RULE_CODE),
+            ps_abbreviations::JOINED_EXPLANATION,
         ));
     }
     if ps_final_u::is_reviewed_example(word) {

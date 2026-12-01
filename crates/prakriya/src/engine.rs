@@ -402,6 +402,7 @@ mod tests {
             "struct-shri",
             "struct-panchham",
             // hrasva-dirgha
+            "hd-ps-abbreviations",
             "hd-prefix-hrasva",
             "hd-dvi-tri-hrasva",
             "hd-initial-name-hrasva",

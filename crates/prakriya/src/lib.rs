@@ -19,6 +19,10 @@ pub use model::rule::Rule;
 pub use model::rule_spec::{DiagnosticKind, PatternRule, RuleCategory, RuleSpec};
 pub use model::step::Step;
 pub use presentation::{ApiRuleNote, ApiWordAnalysis};
+pub use varna_vinyasa::hrasva_dirgha::{
+    PS_ABBREVIATION_DOTTED_EXPLANATION, PS_ABBREVIATION_RULE_CODE, is_joined_abbreviation_variant,
+    normalize_dotted_abbreviation,
+};
 
 /// Error type for prakriya operations.
 #[derive(Debug, thiserror::Error)]

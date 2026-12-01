@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use varnavinyas_kosha::Kosha;
 use varnavinyas_kosha::kosha;
 use varnavinyas_kosha::part_of_speech::is_noun;
-use varnavinyas_prakriya::is_in_correction_table;
+use varnavinyas_prakriya::{is_in_correction_table, is_joined_abbreviation_variant};
 use varnavinyas_shabda::{best_analysis, has_supported_analysis};
 
 /// A token extracted from text.
@@ -92,7 +92,11 @@ pub(crate) fn is_supported_stem(stem: &str, lex: &Kosha) -> bool {
         return false;
     }
 
-    if lex.contains(stem) || lex.lookup(stem).is_some() || is_in_correction_table(stem) {
+    if lex.contains(stem)
+        || lex.lookup(stem).is_some()
+        || is_in_correction_table(stem)
+        || is_joined_abbreviation_variant(stem)
+    {
         return true;
     }
 
