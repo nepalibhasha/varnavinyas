@@ -244,6 +244,8 @@ Current inventory:
 - total correction-table entries: 81
 - `Rule::ShuddhaAshuddha(...)` entries: 38
 - `Rule::VarnaVinyasNiyam(...)` entries: 42
+  - 29 already achieve exact output parity via pattern rules (run `cargo test -p varnavinyas-prakriya audit_section3_correction_table_pattern_parity -- --ignored --nocapture` to inspect; migrating them is a citation/snapshot-visible change because it replaces table citations and `Exact` evidence with pattern-rule metadata)
+  - 13 have no single-pass pattern-rule hit yet (`आउछ`, `छेत्र`, `जान्छौ`, `पीरो`, `पूतली`, `बगैचा`, `बिद्वान`, `भनीन`, `भाई`, `मीठो`, `वगैचामा`, `विवेकशिल`, `सन्सारमा`)
 - `Rule::Vyakaran(...)` stopgaps: 1
 
 Current policy:

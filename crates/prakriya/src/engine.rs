@@ -293,6 +293,62 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "audit report comparing Section 3 correction-table holdouts against pattern rules"]
+    fn audit_section3_correction_table_pattern_parity() {
+        let mut exact_parity = Vec::new();
+        let mut different_output = Vec::new();
+        let mut no_pattern_hit = Vec::new();
+
+        for (input, entry) in correction_table::CORRECTION_TABLE.iter() {
+            if !matches!(entry.rule, Rule::VarnaVinyasNiyam(_)) {
+                continue;
+            }
+            let expected = entry.correct.split('/').next().unwrap_or(entry.correct);
+            let mut pattern_hits = collect_pattern_rule_hits(input);
+            pattern_hits.sort_by_key(|h| h.priority);
+            suppress_redundant_broad_fallbacks(&mut pattern_hits);
+            pattern_hits.dedup_by(rule_hits_equivalent);
+
+            match pattern_hits.first() {
+                Some(hit) if hit.prakriya.output == expected => {
+                    exact_parity.push((
+                        *input,
+                        expected,
+                        hit.spec_id.unwrap_or("?"),
+                        hit.prakriya.steps[0].rule.code(),
+                        hit.category,
+                    ));
+                }
+                Some(hit) => {
+                    different_output.push((
+                        *input,
+                        expected,
+                        hit.prakriya.output.clone(),
+                        hit.spec_id.unwrap_or("?"),
+                    ));
+                }
+                None => no_pattern_hit.push((*input, expected, entry.rule.code())),
+            }
+        }
+
+        println!("\n=== Exact Pattern Parity ({}) ===", exact_parity.len());
+        for (inp, exp, spec, code, cat) in &exact_parity {
+            println!("  {inp} -> {exp}  (spec={spec}, rule={code}, cat={cat:?})");
+        }
+        println!(
+            "\n=== Different Pattern Output ({}) ===",
+            different_output.len()
+        );
+        for (inp, exp, got, spec) in &different_output {
+            println!("  {inp} -> expected {exp}, pattern got {got} (spec={spec})");
+        }
+        println!("\n=== No Pattern Hit ({}) ===", no_pattern_hit.len());
+        for (inp, exp, code) in &no_pattern_hit {
+            println!("  {inp} -> {exp}  (table rule={code})");
+        }
+    }
+
+    #[test]
     fn derive_fast_path_matches_top_collect_rule_hit() {
         let samples = [
             "",
