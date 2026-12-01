@@ -63,7 +63,7 @@ Focus on the rule gaps explicitly marked in `crates/prakriya/src/varna_vinyasa/h
   - `3(क)(आ)-8`: कर्म/भाव वाच्यका क्रियापद
   - `3(क)(इ)-8`: `नु`/`छु` प्रत्यय भएका क्रियापद
 - [ ] Improve partially covered hrasva classes:
-  - `3(क)(आ)-2`: suffix-family coverage
+  - [x] `3(क)(आ)-2`: suffix-family coverage (generalized to lexicon-backed tatsam/suffix-tagged headwords with valid-dirgha and case-inflection guards)
   - `3(क)(इ)-6`: विभक्ति final hrasva coverage
 - [ ] Close or explicitly document final-dirgha semantic blockers:
   - `3(क)(ऊ)-4`: स्त्रीलिङ्गी विशेषण

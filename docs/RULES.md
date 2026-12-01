@@ -68,7 +68,7 @@ lexical/morphological families, with generalization still bounded by evidence.
 | Notice `3(क)(अ)-12` | Explicit corrections plus guarded tadbhav fallback; semantic pairs preserved | Context for meaning-dependent pairs such as फूल/फुल |
 | Notice `3(क)(अ)-13` | Supported नु/एली derivative families | Additional validated derivations |
 | Notice `3(क)(आ)-1,3..6,9,10` | Guarded medial vowel families | Broader reviewed class membership |
-| Notice `3(क)(आ)-2` | Partial suffix-family coverage | Derivational evidence and suffix exceptions |
+| Notice `3(क)(आ)-2` | Productive lexicon-backed suffix-family coverage (`-इक`, `-इका`, `-इत`, `-इम`, `-इमा`, `-इष्ठ`, `-उक`) with valid-dirgha and case-inflection guards | Non-tatsam or unattested derivational edge cases |
 | Notice `3(क)(आ)-7,8` | General verb/passive-voice rules deferred | Verb and voice analysis |
 | Notice `3(क)(इ)-1..5,7,9` | Guarded final-hrasva families | Reviewed exceptions and lexical classes |
 | Notice `3(क)(इ)-6` | Partial case-marker coverage | Stronger attachment/context validation |

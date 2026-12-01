@@ -179,16 +179,18 @@ pub fn rule_medial_suffix_hrasva(input: &str) -> Option<Prakriya> {
     ];
 
     let lex = varnavinyas_kosha::kosha();
-    if lex.contains(input) {
+    if lex.contains(input) || lex.lookup(input).is_some() {
         return None;
     }
 
     for &(wrong, correct) in SUFFIX_PATTERNS {
-        if !input.ends_with(wrong) {
+        let Some(stem) = input.strip_suffix(wrong) else {
             continue;
-        }
-        let output = input.replacen(wrong, correct, 1);
-        if !lex.contains(&output) || !hrasva_helpers::has_medial_hrasva_suffix_family(&output) {
+        };
+        let output = format!("{stem}{correct}");
+        if !lex.is_correction_target(&output)
+            || !hrasva_helpers::has_medial_hrasva_suffix_family(&output)
+        {
             continue;
         }
 

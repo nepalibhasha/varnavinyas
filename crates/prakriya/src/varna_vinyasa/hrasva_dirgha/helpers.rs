@@ -550,7 +550,7 @@ pub(super) mod hrasva_helpers {
     }
 
     pub(crate) fn has_medial_hrasva_suffix_family(output: &str) -> bool {
-        matches!(
+        if matches!(
             output,
             "भौतिक"
                 | "दैनिक"
@@ -565,7 +565,45 @@ pub(super) mod hrasva_helpers {
                 | "भिक्षुक"
                 | "परिचायिका"
                 | "प्रतिकारी"
-        )
+        ) {
+            return true;
+        }
+
+        const SUFFIXES: &[(&str, &str)] = &[
+            ("िका", "+इका]"),
+            ("िमा", "+इमा]"),
+            ("िष्ठ", "+इष्ठ]"),
+            ("िक", "+इक]"),
+            ("ित", "+इत]"),
+            ("िम", "+इम]"),
+            ("ुक", "+उक]"),
+            ("इका", "+इका]"),
+            ("इमा", "+इमा]"),
+            ("इष्ठ", "+इष्ठ]"),
+            ("इक", "+इक]"),
+            ("इत", "+इत]"),
+            ("इम", "+इम]"),
+            ("उक", "+उक]"),
+        ];
+
+        let lex = varnavinyas_kosha::kosha();
+        let Some(entry) = lex.lookup(output) else {
+            return false;
+        };
+
+        for &(suffix, pos_marker) in SUFFIXES {
+            let Some(stem) = output.strip_suffix(suffix) else {
+                continue;
+            };
+            if stem.chars().count() < 2 {
+                continue;
+            }
+            if matches!(classify(output), Origin::Tatsam) || entry.pos.contains(pos_marker) {
+                return true;
+            }
+        }
+
+        false
     }
 
     pub(crate) fn is_name_pos(output: &str) -> bool {

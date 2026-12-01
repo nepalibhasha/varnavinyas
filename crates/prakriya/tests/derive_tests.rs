@@ -1487,6 +1487,64 @@ fn o13_ka_aa_2_medial_suffix_hrasva() {
 }
 
 #[test]
+fn ka_aa_2_medial_suffix_family_productive_and_guards() {
+    for (wrong, expected) in [
+        ("सामाजीक", "सामाजिक"),
+        ("आर्थीक", "आर्थिक"),
+        ("धार्मीक", "धार्मिक"),
+        ("राजनीतीक", "राजनीतिक"),
+        ("अध्यापीका", "अध्यापिका"),
+        ("शिक्षीका", "शिक्षिका"),
+        ("सेवीका", "सेविका"),
+        ("नायीका", "नायिका"),
+        ("पत्रीका", "पत्रिका"),
+        ("लिखीत", "लिखित"),
+        ("प्रकाशीत", "प्रकाशित"),
+        ("प्रभावीत", "प्रभावित"),
+        ("अन्तीम", "अन्तिम"),
+        ("कृत्रीम", "कृत्रिम"),
+        ("लालीमा", "लालिमा"),
+        ("मधुरीमा", "मधुरिमा"),
+        ("पूर्णीमा", "पूर्णिमा"),
+        ("कनीष्ठ", "कनिष्ठ"),
+        ("घनीष्ठ", "घनिष्ठ"),
+        ("उत्सूक", "उत्सुक"),
+        ("सीमीत", "सीमित"),
+    ] {
+        let p = derive(wrong);
+        assert_eq!(p.output, expected, "{wrong}");
+        assert!(
+            has_varna_niyam_code(&p, "3(क)(आ)-2"),
+            "Expected 3(क)(आ)-2 for {wrong}, got: {:?}",
+            p.steps
+        );
+    }
+
+    // Valid dirgha forms ending in the same substrings must stay untouched.
+    for valid in [
+        "प्रतीक",
+        "अतीत",
+        "विपरीत",
+        "सङ्गीत",
+        "असीम",
+        "जागरूक",
+        "टीका",
+        "सीमा",
+        "गीत",
+        // Valid -का/-मा case inflections must not be mistaken for -िका/-िमा misspellings.
+        "बालीका",
+        "प्रेमीका",
+        "महीमा",
+    ] {
+        let p = derive(valid);
+        assert_eq!(
+            p.output, valid,
+            "valid word {valid} should not be rewritten"
+        );
+    }
+}
+
+#[test]
 fn o13_ka_aa_3_medial_derived_name_hrasva() {
     let p = derive("बिसाऊनी");
     assert_eq!(p.output, "बिसाउनी");
