@@ -119,7 +119,7 @@ Keep `crates/prakriya/src/correction_table.rs` from becoming a second rule engin
   - `genitive-mismatch-plural`
 - [x] Expand reviewed compound evidence beyond the initial five interpretations;
   `docs/tests/samasa_gold.toml` now gates 18 reviewed winners across all six `SamasaType` classes and 20 negative cases.
-- [ ] Expand `docs/tests/morph_gold.toml` beyond the initial MVP morphology set.
+- [x] Expand `docs/tests/morph_gold.toml` beyond the initial MVP morphology set (`docs/tests/morph_gold.toml` now has 44 nominal, verbal, and polarity fixtures).
 - [ ] Add source-alignment tests that sample each numbered Academy subsection, not only known correction examples.
 
 ## User-Facing And Release Work

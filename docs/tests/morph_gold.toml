@@ -133,3 +133,133 @@ tense = "Unknown"
 word = "सुरुआत"
 lemma = "सुरु"
 suffix = "आत"
+
+[[morph]]
+word = "साथीसँग"
+lemma = "साथी"
+case = "Instrumental"
+number = "Singular"
+
+[[morph]]
+word = "साथीहरूसँग"
+lemma = "साथी"
+case = "Instrumental"
+number = "Plural"
+
+[[morph]]
+word = "काठमाडौँदेखि"
+lemma = "काठमाडौँ"
+case = "Ablative"
+number = "Singular"
+
+[[morph]]
+word = "घरतिर"
+lemma = "घर"
+case = "Locative"
+number = "Singular"
+
+[[morph]]
+word = "देशका"
+lemma = "देश"
+case = "Genitive"
+number = "Singular"
+
+[[morph]]
+word = "बहिनीकी"
+lemma = "बहिनी"
+case = "Genitive"
+number = "Singular"
+
+[[morph]]
+word = "किताबहरू"
+lemma = "किताब"
+case = "Nominative"
+number = "Plural"
+
+[[morph]]
+word = "केटाहरूलाई"
+lemma = "केटो"
+case = "Dative"
+number = "Plural"
+
+[[morph]]
+word = "घरहरूमा"
+lemma = "घर"
+case = "Locative"
+number = "Plural"
+
+[[morph]]
+word = "रामहरूबाट"
+lemma = "राम"
+case = "Ablative"
+number = "Plural"
+
+[[morph]]
+word = "गएँ"
+suffix = "एँ"
+tense = "Past"
+person = "First"
+
+[[morph]]
+word = "आएँ"
+suffix = "एँ"
+tense = "Past"
+person = "First"
+
+[[morph]]
+word = "पढ्नेछौ"
+suffix = "नेछौ"
+tense = "Future"
+person = "Second"
+
+[[morph]]
+word = "गर्नेछौं"
+suffix = "नेछौं"
+tense = "Future"
+person = "First"
+
+[[morph]]
+word = "आउनेछ"
+suffix = "नेछ"
+tense = "Future"
+person = "Third"
+
+[[morph]]
+word = "पढ्दैछु"
+suffix = "छु"
+tense = "Present"
+person = "First"
+
+[[morph]]
+word = "लेख्दैछन्"
+suffix = "छन्"
+tense = "Present"
+person = "Third"
+
+[[morph]]
+word = "गर्दैन"
+suffix = "दैन"
+tense = "Present"
+person = "Third"
+
+[[morph]]
+word = "पढ्दैनौ"
+suffix = "दैनौ"
+tense = "Present"
+person = "Second"
+
+[[morph]]
+word = "खाएर"
+suffix = "एर"
+tense = "Unknown"
+
+[[morph]]
+word = "नखाएर"
+lemma = "खाएर"
+prefix = "न"
+tense = "Unknown"
+
+[[morph]]
+word = "जाउन्जेल"
+suffix = "उन्जेल"
+tense = "Unknown"
