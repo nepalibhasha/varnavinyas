@@ -98,7 +98,8 @@ Tests pin:
 ## Remaining Pipeline Boundaries
 
 The pipeline resolves word, tiryak, and padayog candidates before running
-context, style, and optional grammar passes, then resolves again. Some later
-passes still use `blocked_spans` to avoid emitting competing diagnostics. The
-resolver does not yet arbitrate every possible cross-pass overlap. Extending
-that scope requires dedicated tests and reviewed corpus snapshots.
+context, style, optional grammar, and punctuation passes, then resolves
+overlaps again (enforcing rule 4 for punctuation overlaps). Some later passes
+still use `blocked_spans` to avoid emitting competing diagnostics. The resolver
+does not yet arbitrate every possible cross-pass overlap. Extending that scope
+requires dedicated tests and reviewed corpus snapshots.

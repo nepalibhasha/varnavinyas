@@ -99,6 +99,10 @@ impl<'a> Candidate<'a> {
         self.pass == DiagnosticPass::Padayog
     }
 
+    fn is_punctuation(self) -> bool {
+        self.pass == DiagnosticPass::Punctuation
+    }
+
     fn precedence_tuple(self) -> (u8, u8, u8, u16) {
         (
             kind_rank(self.diagnostic.kind),
@@ -111,11 +115,11 @@ impl<'a> Candidate<'a> {
 
 fn resolve_tagged_overlaps(diagnostics: &mut Vec<Diagnostic>, passes: &mut Vec<DiagnosticPass>) {
     debug_assert_eq!(diagnostics.len(), passes.len());
-    resolve_padayog_overlaps(diagnostics, passes);
+    resolve_span_overlaps(diagnostics, passes);
     merge_same_replacement_diagnostics(diagnostics, passes);
 }
 
-fn resolve_padayog_overlaps(diagnostics: &mut Vec<Diagnostic>, passes: &mut Vec<DiagnosticPass>) {
+fn resolve_span_overlaps(diagnostics: &mut Vec<Diagnostic>, passes: &mut Vec<DiagnosticPass>) {
     let mut remove = vec![false; diagnostics.len()];
 
     for i in 0..diagnostics.len() {
@@ -129,7 +133,7 @@ fn resolve_padayog_overlaps(diagnostics: &mut Vec<Diagnostic>, passes: &mut Vec<
 
             let left = Candidate::new(&diagnostics[i], passes[i]);
             let right = Candidate::new(&diagnostics[j], passes[j]);
-            let Some(winner) = padayog_overlap_winner(left, right) else {
+            let Some(winner) = overlap_winner(left, right) else {
                 continue;
             };
 
@@ -155,7 +159,16 @@ fn retain_by_remove_mask<T>(items: &mut Vec<T>, remove: &[bool]) {
     });
 }
 
-fn padayog_overlap_winner(left: Candidate<'_>, right: Candidate<'_>) -> Option<usize> {
+fn overlap_winner(left: Candidate<'_>, right: Candidate<'_>) -> Option<usize> {
+    // Rule 4: punctuation is independent unless it overlaps a non-punctuation
+    // diagnostic; in an overlap, non-punctuation wins.
+    if left.is_punctuation() != right.is_punctuation() {
+        if spans_overlap(left.diagnostic.span, right.diagnostic.span) {
+            return Some(if left.is_punctuation() { 1 } else { 0 });
+        }
+        return None;
+    }
+
     if !(left.is_padayog() || right.is_padayog()) {
         return None;
     }
@@ -178,6 +191,10 @@ fn padayog_overlap_winner(left: Candidate<'_>, right: Candidate<'_>) -> Option<u
     }
 
     None
+}
+
+fn spans_overlap(a: (usize, usize), b: (usize, usize)) -> bool {
+    a.0 < b.1 && b.0 < a.1
 }
 
 fn higher_precedence_index(left: Candidate<'_>, right: Candidate<'_>) -> Option<usize> {
@@ -863,6 +880,76 @@ mod tests {
             .find(|diagnostic| diagnostic.incorrect == "नेपालसरकार")
             .expect("expected live institutional padayog diagnostic");
         assert_eq!(institutional.evidence, Specificity::CuratedInventory);
+    }
+
+    #[test]
+    fn non_punctuation_wins_over_overlapping_punctuation() {
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Word,
+                diagnostic_with(
+                    (0, 9),
+                    Rule::ShuddhaAshuddha("Section 4"),
+                    DiagnosticKind::Error,
+                    "abc-def",
+                    "abcdef",
+                    "word explanation",
+                    Vec::new(),
+                ),
+            ),
+            (
+                DiagnosticPass::Punctuation,
+                diagnostic_with(
+                    (3, 4),
+                    Rule::ChihnaNiyam("Section 5"),
+                    DiagnosticKind::Error,
+                    "-",
+                    "–",
+                    "punctuation explanation",
+                    Vec::new(),
+                ),
+            ),
+        ]);
+
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].rule, Rule::ShuddhaAshuddha("Section 4"));
+    }
+
+    #[test]
+    fn adjacent_non_overlapping_punctuation_survives_next_to_word_diagnostic() {
+        let diagnostics = resolve_pairs(vec![
+            (
+                DiagnosticPass::Word,
+                diagnostic_with(
+                    (0, 6),
+                    Rule::ShuddhaAshuddha("Section 4"),
+                    DiagnosticKind::Error,
+                    "गल्ति",
+                    "गल्ती",
+                    "word explanation",
+                    Vec::new(),
+                ),
+            ),
+            (
+                DiagnosticPass::Punctuation,
+                diagnostic_with(
+                    (6, 7),
+                    Rule::ChihnaNiyam("Section 5"),
+                    DiagnosticKind::Error,
+                    ".",
+                    "।",
+                    "punctuation explanation",
+                    Vec::new(),
+                ),
+            ),
+        ]);
+
+        assert_eq!(diagnostics.len(), 2);
+        assert!(
+            diagnostics
+                .iter()
+                .any(|d| d.rule == Rule::ChihnaNiyam("Section 5"))
+        );
     }
 
     #[test]

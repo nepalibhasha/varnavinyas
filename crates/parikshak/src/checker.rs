@@ -264,8 +264,6 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
         collector.extend_pass(DiagnosticPass::Grammar, grammar_diagnostics);
     }
 
-    collector.resolve_overlaps();
-
     // Punctuation checks
     let punctuation_kind = match options.punctuation_mode {
         PunctuationMode::Strict => DiagnosticKind::Error,
@@ -280,6 +278,7 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
         DiagnosticPass::Punctuation,
         punctuation_diagnostics(text, punctuation_kind, punctuation_confidence),
     );
+    collector.resolve_overlaps();
 
     let mut diagnostics = collector.into_diagnostics();
 
