@@ -2,6 +2,11 @@ use std::env;
 use std::path::PathBuf;
 
 fn main() {
+    println!("cargo:rerun-if-changed=src");
+    println!("cargo:rerun-if-changed=cbindgen.toml");
+    println!("cargo:rerun-if-changed=Cargo.toml");
+    println!("cargo:rerun-if-changed=build.rs");
+
     let crate_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
     // Generate header into crate dir (not OUT_DIR) so C consumers have a stable
     // #include path. The directory is .gitignored; CI/release scripts should copy
