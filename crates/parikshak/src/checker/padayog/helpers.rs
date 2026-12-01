@@ -1,0 +1,328 @@
+use varnavinyas_kosha::kosha;
+use varnavinyas_kosha::part_of_speech::is_noun;
+use varnavinyas_prakriya::DiagnosticKind;
+use varnavinyas_shabda::has_supported_analysis;
+
+use crate::diagnostic::Diagnostic;
+use crate::tokenizer::AnalyzedToken;
+
+pub(super) const VIBHAKTI_TOKENS: &[&str] = &["ले", "लाई", "को", "बाट", "देखि", "मा", "का", "की"];
+pub(super) const PRATYAYA_TOKENS: &[&str] = &["ज्यू"];
+pub(super) const NAMAYOGI_TOKENS: &[&str] = &[
+    "सँग",
+    "तिर",
+    "भन्दा",
+    "भित्र",
+    "प्रति",
+    "अनुसार",
+    "बाहेक",
+    "अन्तर्गत",
+    "बमोजिम",
+    // PS-Saisanik 5(अ)(ख): घरसम्म; bare hosts join, case-bearing hosts do not.
+    "सम्म",
+];
+pub(super) const PADABIYOG_VIBHAKTI_NAMAYOGI_SPLIT_TOKENS: &[&str] =
+    &["अगाडि", "पछाडि", "माथि", "समेत", "भन्दा", "लागि", "निम्ति"];
+pub(super) const COMPARISON_SPLIT_TOKENS: &[&str] = &["जस्तो", "जस्तै", "जत्रो", "जसरी"];
+pub(super) const NAMIK_KRIYA_SPLIT_TOKENS: &[&str] = &["पाउनु", "गर्नु", "पर्नु", "फाल्नु"];
+// Semantic exclusion for name joining only. A member noun alone does not
+// authorize splitting a compound; institutional_phrases owns that evidence.
+pub(super) const INSTITUTIONAL_NAME_TAILS: &[&str] = &[
+    "मन्त्रालय",
+    "सरकार",
+    "विभाग",
+    "अधिकार",
+    "समारोह",
+    "व्यवस्था",
+    "सेवा",
+    "भवन",
+];
+pub(super) const TITLE_NAME_SPLIT_TOKENS: &[&str] =
+    &["जिल्ला", "ताल", "नदी", "जाति", "समाज", "वर्ग", "धर्म", "महिना"];
+pub(super) const EKARTHI_JOIN_RIGHT_TOKENS: &[&str] =
+    &["मन्त्री", "कामना", "यात्रा", "पुर", "कोट", "विद्यालय"];
+pub(super) const MULTIWORD_SAMASA_FINAL_TOKENS: &[&str] =
+    &["आयोग", "प्राधिकरण", "महासङ्घ", "प्रतिष्ठान"];
+pub(super) const HYPHENATED_MULTIWORD_TAILS: &[(&str, &str, &str)] =
+    &[("प्रज्ञा", "प्रतिष्ठान", "प्रज्ञा-प्रतिष्ठान")];
+
+pub(super) fn token_segments<'a>(
+    text: &'a str,
+    tokens: &'a [AnalyzedToken],
+) -> impl Iterator<Item = (&'a str, usize, usize)> + 'a {
+    tokens
+        .iter()
+        .map(move |token| (token.source_text(text), token.start, token.end))
+}
+
+pub(super) fn has_whitespace_gap(
+    text: &str,
+    left: (&str, usize, usize),
+    right: (&str, usize, usize),
+) -> bool {
+    let gap = &text[left.2..right.1];
+    !gap.is_empty() && gap.chars().all(char::is_whitespace)
+}
+
+pub(super) fn has_outer_case_marker(word: &str) -> bool {
+    // A noun headword such as काका or सीमा must not become case-bearing
+    // merely because its final letters also spell a possible case marker.
+    if candidate_is_name_like(word) {
+        return false;
+    }
+    varnavinyas_shabda::best_analysis(word).is_some_and(|analysis| {
+        analysis
+            .suffix_segments
+            .iter()
+            .any(|suffix| suffix.kind == varnavinyas_shabda::AffixKind::CaseMarker)
+    })
+}
+
+pub(super) fn split_compound_suffix<'a>(
+    token: &'a str,
+    suffix: &'a str,
+) -> Option<(&'a str, &'a str)> {
+    for trailing in std::iter::once("").chain(VIBHAKTI_TOKENS.iter().copied()) {
+        let Some(core) = token.strip_suffix(trailing) else {
+            continue;
+        };
+        let Some(left) = core.strip_suffix(suffix) else {
+            continue;
+        };
+        if left.chars().count() < 2 {
+            continue;
+        }
+        let right = &token[left.len()..];
+        if right.is_empty() {
+            continue;
+        }
+        return Some((left, right));
+    }
+    None
+}
+
+pub(super) fn split_exact_reduplication(token: &str) -> Option<(&str, &str)> {
+    let char_count = token.chars().count();
+    if char_count < 2 || char_count % 2 != 0 {
+        return None;
+    }
+
+    let mid_char = char_count / 2;
+    let mid_byte = token
+        .char_indices()
+        .nth(mid_char)
+        .map(|(idx, _)| idx)
+        .unwrap_or(token.len());
+    let (left, right) = token.split_at(mid_byte);
+    if left.is_empty() || right.is_empty() {
+        return None;
+    }
+    Some((left, right))
+}
+
+pub(super) fn segment_multiword_samasa(token: &str, max_parts: usize) -> Option<Vec<String>> {
+    fn recurse(token: &str, start: usize, max_parts: usize, out: &mut Vec<String>) -> bool {
+        if out.len() >= max_parts {
+            return false;
+        }
+        if start == token.len() {
+            return out.len() >= 3
+                && out
+                    .last()
+                    .is_some_and(|tail| MULTIWORD_SAMASA_FINAL_TOKENS.contains(&tail.as_str()));
+        }
+
+        let mut split_points: Vec<usize> = token
+            .char_indices()
+            .map(|(idx, _)| idx)
+            .filter(|&idx| idx > start)
+            .collect();
+        split_points.reverse();
+
+        for idx in split_points {
+            let part = &token[start..idx];
+            if part.chars().count() < 2 {
+                continue;
+            }
+            if !candidate_is_supported(part) && !candidate_is_name_like(part) {
+                continue;
+            }
+
+            out.push(part.to_string());
+            if recurse(token, idx, max_parts, out) {
+                return true;
+            }
+            out.pop();
+        }
+
+        let tail = &token[start..];
+        if tail.chars().count() >= 2
+            && (candidate_is_supported(tail) || candidate_is_name_like(tail))
+            && MULTIWORD_SAMASA_FINAL_TOKENS.contains(&tail)
+        {
+            out.push(tail.to_string());
+            if out.len() >= 3 {
+                return true;
+            }
+            out.pop();
+        }
+
+        false
+    }
+
+    let mut parts = Vec::new();
+    if recurse(token, 0, max_parts, &mut parts) {
+        Some(parts)
+    } else {
+        None
+    }
+}
+
+pub(super) fn render_multiword_samasa(parts: &[String]) -> String {
+    if parts.len() >= 2 {
+        let last_idx = parts.len() - 1;
+        for &(left, right, rendered) in HYPHENATED_MULTIWORD_TAILS {
+            if parts[last_idx - 1] == left && parts[last_idx] == right {
+                let mut rendered_parts = parts[..last_idx - 1].to_vec();
+                rendered_parts.push(rendered.to_string());
+                return rendered_parts.join(" ");
+            }
+        }
+    }
+
+    parts.join(" ")
+}
+
+pub(super) fn normalize_joined_word(word: &str) -> Option<String> {
+    if let Some(diag) = super::super::check_word(word) {
+        if !matches!(diag.kind, DiagnosticKind::Ambiguous) {
+            return Some(diag.correction);
+        }
+    }
+
+    if let Some(candidate) = normalize_namayogi_variant(word) {
+        return Some(candidate);
+    }
+
+    let lex = kosha();
+    if lex.contains(word) || lex.lookup(word).is_some() || has_supported_analysis(word) {
+        return Some(word.to_string());
+    }
+
+    None
+}
+
+pub(super) fn normalize_namayogi_variant(word: &str) -> Option<String> {
+    const VARIANTS: &[(&str, &str)] = &[("संग", "सँग"), ("सङ", "सँग")];
+
+    let lex = kosha();
+    for &(prefix, canonical) in VARIANTS {
+        let Some(rest) = word.strip_prefix(prefix) else {
+            continue;
+        };
+
+        let candidate = format!("{canonical}{rest}");
+        if candidate == word {
+            continue;
+        }
+
+        if lex.contains(&candidate)
+            || lex.lookup(&candidate).is_some()
+            || has_supported_analysis(&candidate)
+        {
+            return Some(candidate);
+        }
+    }
+
+    None
+}
+
+pub(super) fn candidate_is_supported(candidate: &str) -> bool {
+    let lex = kosha();
+    lex.contains(candidate) || lex.lookup(candidate).is_some() || has_supported_analysis(candidate)
+}
+
+pub(super) fn candidate_is_authoritative_headword(candidate: &str) -> bool {
+    kosha().lookup(candidate).is_some()
+}
+
+pub(super) fn candidate_is_name_like(candidate: &str) -> bool {
+    let lex = kosha();
+    let Some(entry) = lex.lookup(candidate) else {
+        return false;
+    };
+
+    is_noun(entry.pos)
+}
+
+pub(super) fn plausible_vibhakti_attached_left(candidate: &str) -> bool {
+    for &suffix in VIBHAKTI_TOKENS {
+        let Some(base) = candidate.strip_suffix(suffix) else {
+            continue;
+        };
+        if base.chars().count() < 1 {
+            continue;
+        }
+        let normalized_base = normalize_joined_word(base).unwrap_or_else(|| base.to_string());
+        if candidate_is_supported(&normalized_base) {
+            return true;
+        }
+    }
+
+    false
+}
+
+pub(super) fn candidate_supports_sarthak_dwitva_base(
+    candidate: &str,
+    normalized_candidate: &str,
+) -> bool {
+    if candidate_is_supported(candidate) || candidate_is_supported(normalized_candidate) {
+        return true;
+    }
+
+    let lex = kosha();
+    if let Some(stem) = candidate.strip_suffix("यो") {
+        return has_known_infinitive_candidate(stem, lex);
+    }
+
+    false
+}
+
+pub(super) fn has_known_infinitive_candidate(stem: &str, lex: &varnavinyas_kosha::Kosha) -> bool {
+    let mut candidates = Vec::new();
+
+    if stem.ends_with('्') {
+        candidates.push(format!("{stem}नु"));
+    } else {
+        candidates.push(format!("{stem}नु"));
+        candidates.push(format!("{stem}्नु"));
+    }
+
+    if stem.ends_with('ा') {
+        candidates.push(format!("{stem}उनु"));
+        candidates.push(format!("{stem}इनु"));
+    }
+
+    candidates
+        .into_iter()
+        .any(|candidate| lex.contains(&candidate) || lex.lookup(&candidate).is_some())
+}
+
+pub(super) fn left_supports_pratyaya_join(left: &str) -> bool {
+    let lex = kosha();
+    lex.contains(left) || lex.lookup(left).is_some()
+}
+
+pub(super) fn starts_with_namayogi(form: &str) -> bool {
+    NAMAYOGI_TOKENS.iter().any(|token| form.starts_with(token))
+}
+
+pub(super) fn has_same_rewrite(
+    diagnostics: &[Diagnostic],
+    span: (usize, usize),
+    correction: &str,
+) -> bool {
+    diagnostics
+        .iter()
+        .any(|d| d.span == span && d.correction == correction)
+}

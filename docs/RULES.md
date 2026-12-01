@@ -36,7 +36,7 @@ but production decisions remain in code and reviewed inventories.
 | Section 3 `(क)` | ह्रस्व/दीर्घ vowel length | `crates/prakriya/src/varna_vinyasa/hrasva_dirgha.rs` and `hrasva_dirgha/{a,aa,i,u,uu}.rs` | Partial / expanded |
 | Section 3 `(ख)` | चन्द्रविन्दु, शिरविन्दु, पञ्चम वर्ण | `crates/prakriya/src/varna_vinyasa/chandrabindu_shirbindu.rs`, `chandrabindu_shirbindu/*`, `panchham.rs` | Partial / expanded |
 | Section 3 `(ग)` | श/ष/स, ऋ/रि, ब/व, य/ए, क्ष/छ्य, ज्ञ/gya families | `crates/prakriya/src/varna_vinyasa/ustai_ucharan_varnaharu.rs` and submodules | Partial |
-| Section 3 `(घ)` | पदयोग/पदवियोग | `crates/parikshak/src/checker/padayog.rs`, `padayog_rules.rs`, and phrase-specific checker passes | Partial / active |
+| Section 3 `(घ)` | पदयोग/पदवियोग | `crates/parikshak/src/checker/padayog/*`, `padayog_rules.rs`, and phrase-specific checker passes | Partial / active |
 | Section 3 `(ङ)` | हलन्त/अजन्त | `crates/prakriya/src/varna_vinyasa/halanta_ra_ajanta.rs` and submodules | Partial / expanded |
 | Section 3 `(च)` | Glyph forms, conjunct writing, डिको and three-tier script layout | Textual conjunct inspection in `akshar`; handwriting/font layout belongs to rendering and teaching | Outside automatic spelling correction |
 | Section 4 | शुद्ध-अशुद्ध table | `crates/prakriya/src/correction_table.rs` plus rule-backed exceptions | Active, not a pure table mirror |

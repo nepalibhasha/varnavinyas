@@ -150,7 +150,7 @@ suffix stacks as objects. Diagnostic spans still cover only `लेखि`.
 
 Owned by:
 
-- `src/checker/padayog.rs`
+- `src/checker/padayog/` (`mod.rs`, `joins.rs`, `splits.rs`, `saishanik.rs`, `helpers.rs`)
 - `src/checker/padayog_rules.rs`
 - related checker passes such as `particles.rs` and `style_variants.rs`
 

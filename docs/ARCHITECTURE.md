@@ -222,7 +222,7 @@ prakriya/
 parikshak/
   checker.rs                pipeline orchestrator
   checker/word_level.rs     token-level integration
-  checker/padayog.rs        text join/split passes
+  checker/padayog/          text join/split passes
   checker/padayog_rules.rs  backing rewrite tables
   checker/tiryak.rs         PS-Saisanik oblique-form diagnostics
   checker/particles.rs      nipat/particle spacing diagnostics
@@ -234,7 +234,7 @@ parikshak/
 - `checker/word_level.rs`
   - token-level integration with `prakriya`
 
-- `checker/padayog.rs`
+- `checker/padayog/`
   - join/split text passes
 
 - `checker/padayog_rules.rs`
