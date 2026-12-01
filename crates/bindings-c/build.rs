@@ -63,6 +63,8 @@ char *varnavinyas_transliterate(const char *input, int from, int to);
 
 Origin varnavinyas_classify(const char *word);
 
+char *varnavinyas_classify_with_provenance(const char *word);
+
 void varnavinyas_free_string(char *ptr);
 
 char *varnavinyas_version(void);

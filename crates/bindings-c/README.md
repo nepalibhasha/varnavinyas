@@ -19,7 +19,9 @@ The current exported surface is intentionally small:
 - `varnavinyas_check_text_with_all_options` -> additionally accepts orthography mode
 - `varnavinyas_check_word` -> returns one JSON diagnostic object or `null`
 - `varnavinyas_transliterate` -> transliterates between supported schemes
-- `varnavinyas_classify` -> origin classification
+- `varnavinyas_classify` -> compatibility four-way origin classification
+- `varnavinyas_classify_with_provenance` -> returns JSON `{origin, source, confidence}` with nullable `origin` and evidence source (`override`, `kosha`, `heuristic`, `unknown`)
+- `varnavinyas_analyze_progressive` -> returns JSON progressive verb reading or `null`
 - `varnavinyas_free_string` -> frees returned strings
 - `varnavinyas_version` -> returns the library version string
 
@@ -79,7 +81,9 @@ if (common_json != NULL) {
 - Structured outputs are flattened into JSON for portability.
 - ABI versioning is still minimal and should be strengthened before broad external adoption.
 - `varnavinyas_classify` returns a best-effort four-way origin category without
-  provenance. A fallback `Deshaj` is not verified etymology; see
+  provenance. Prefer `varnavinyas_classify_with_provenance` for explanations,
+  labelling heuristic results as inferred and absent origin as unknown. A fallback
+  `Deshaj` is not verified etymology; see
   [Integration Notes](../../docs/INTEGRATION_NOTES.md).
 
 ## Status

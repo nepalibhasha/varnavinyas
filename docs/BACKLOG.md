@@ -126,7 +126,7 @@ Keep `crates/prakriya/src/correction_table.rs` from becoming a second rule engin
 - [ ] Re-check WASM bundle size after rule/data changes; optimize only if bundle growth becomes a real release blocker.
 - [ ] Expand Python wheel platform coverage; Linux wheel releases and import/API smoke checks already run on `python-artifact-v*` tags. Package-index publishing is separate.
 - [x] Expose additive origin-provenance APIs through Python/UniFFI and CLI while preserving the four-way compatibility enum. iOS/Android generated bindings share the UniFFI API.
-- [ ] Add an additive origin-provenance API to the C binding; its compatibility classifier still returns only the four-way enum.
+- [x] Add an additive origin-provenance API (`varnavinyas_classify_with_provenance`) to the C binding while keeping `varnavinyas_classify` backward-compatible.
 - [ ] Keep the browser artifact versioning workflow aligned with downstream consumers.
 
 ## Done / Superseded From Previous Backlog

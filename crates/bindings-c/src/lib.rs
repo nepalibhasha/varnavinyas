@@ -259,6 +259,39 @@ pub unsafe extern "C" fn varnavinyas_classify(word: *const c_char) -> Origin {
     }
 }
 
+#[derive(serde::Serialize)]
+struct OriginDecisionJson {
+    origin: Option<&'static str>,
+    source: &'static str,
+    confidence: f32,
+}
+
+/// Classify a word by its origin with evidence provenance.
+///
+/// Returns a JSON object with `origin` (nullable string), `source`
+/// (`"override"`, `"kosha"`, `"heuristic"`, or `"unknown"`), and `confidence`.
+/// The caller must free the returned pointer with `varnavinyas_free_string`.
+/// Returns NULL on null input or invalid UTF-8.
+///
+/// # Safety
+///
+/// `word` must be a valid null-terminated C string or null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn varnavinyas_classify_with_provenance(word: *const c_char) -> *mut c_char {
+    let Some(word) = (unsafe { cstr_to_str(word) }) else {
+        return std::ptr::null_mut();
+    };
+    let decision = varnavinyas_shabda::classify_with_provenance(word);
+    let payload = OriginDecisionJson {
+        origin: decision
+            .supported_origin()
+            .map(|origin| origin.transliterated_label()),
+        source: decision.source.as_str(),
+        confidence: decision.confidence,
+    };
+    string_to_c(serde_json::to_string(&payload).unwrap_or_else(|_| "null".to_string()))
+}
+
 /// Free a string previously returned by a varnavinyas function.
 ///
 /// Must be called on every non-NULL string returned by this library.
@@ -431,6 +464,41 @@ mod tests {
         unsafe {
             let origin = varnavinyas_classify(std::ptr::null());
             assert_eq!(origin as i32, Origin::Deshaj as i32);
+        }
+    }
+
+    #[test]
+    fn classify_with_provenance_matches_shared_origin_fixtures() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../docs/tests/origin_classification.json"
+        ))
+        .expect("origin_classification.json must parse");
+        for case in fixture["cases"].as_array().expect("cases array") {
+            let id = case["id"].as_str().expect("case id");
+            let word = case["word"].as_str().expect("case word");
+            let input = CString::new(word).expect("valid C string");
+            unsafe {
+                let ptr = varnavinyas_classify_with_provenance(input.as_ptr());
+                assert!(!ptr.is_null(), "{id}: expected non-null JSON");
+                let parsed: serde_json::Value =
+                    serde_json::from_str(CStr::from_ptr(ptr).to_str().unwrap()).unwrap();
+                varnavinyas_free_string(ptr);
+
+                let expected = &case["expected"];
+                assert_eq!(parsed["origin"], expected["origin"], "{id}: origin");
+                assert_eq!(parsed["source"], expected["source"], "{id}: source");
+                let actual_conf = parsed["confidence"].as_f64().expect("confidence float");
+                let expected_conf = expected["confidence"].as_f64().expect("expected float");
+                assert!(
+                    (actual_conf - expected_conf).abs() < 1e-6,
+                    "{id}: confidence {actual_conf} != {expected_conf}"
+                );
+            }
+        }
+        unsafe {
+            assert!(varnavinyas_classify_with_provenance(std::ptr::null()).is_null());
+            let invalid = [0xffu8, 0];
+            assert!(varnavinyas_classify_with_provenance(invalid.as_ptr().cast()).is_null());
         }
     }
 
