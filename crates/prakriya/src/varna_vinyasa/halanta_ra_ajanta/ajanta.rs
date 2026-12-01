@@ -98,50 +98,29 @@ fn ajanta_explanation(rule_code: &str) -> &'static str {
 }
 
 fn parse_ajanta_inventory(data: &'static str) -> Vec<AjantaInventoryEntry> {
-    let mut lines = data.lines();
-    let header = lines.next().expect("ajanta inventory must have a header");
-    assert_eq!(
-        header, "input\toutput\tmatch_kind\trule_code\tsource\treview_status",
-        "unexpected ajanta inventory header"
-    );
-
     let mut entries = Vec::new();
-    for (line_idx, line) in lines.enumerate() {
-        if line.trim().is_empty() {
-            continue;
-        }
-        let fields: Vec<&'static str> = line.split('\t').collect();
-        assert_eq!(
-            fields.len(),
-            6,
-            "ajanta inventory line {} must have 6 TSV fields",
-            line_idx + 2
-        );
-        let [input, output, match_kind, rule_code, source, review_status] =
-            <[&'static str; 6]>::try_from(fields).expect("checked field count");
+    for (line_number, [input, output, match_kind, rule_code, source, review_status]) in
+        varnavinyas_types::parse_tsv_rows::<6>(
+            data,
+            "input\toutput\tmatch_kind\trule_code\tsource\treview_status",
+        )
+    {
         assert!(
             !input.is_empty() && !output.is_empty(),
-            "ajanta inventory line {} has empty input/output",
-            line_idx + 2
+            "ajanta inventory line {line_number} has empty input/output",
         );
         assert_eq!(
-            match_kind,
-            "exact",
-            "ajanta inventory line {} has unsupported match kind `{}`",
-            line_idx + 2,
-            match_kind
+            match_kind, "exact",
+            "ajanta inventory line {line_number} has unsupported match kind `{match_kind}`",
         );
         assert!(
             !rule_code.is_empty() && !source.is_empty() && !review_status.is_empty(),
-            "ajanta inventory line {} must include provenance fields",
-            line_idx + 2
+            "ajanta inventory line {line_number} must include provenance fields",
         );
         let expected_input = format!("{output}्");
         assert_eq!(
-            input,
-            expected_input,
-            "ajanta inventory line {} input must be output plus terminal halanta",
-            line_idx + 2
+            input, expected_input,
+            "ajanta inventory line {line_number} input must be output plus terminal halanta",
         );
         let _ = ajanta_explanation(rule_code);
         entries.push(AjantaInventoryEntry {

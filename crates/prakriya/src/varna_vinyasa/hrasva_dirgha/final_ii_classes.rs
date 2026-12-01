@@ -16,19 +16,15 @@ pub(super) fn lookup(word: &str) -> Option<&'static Entry<'static>> {
 }
 
 fn parse_inventory(data: &str) -> Vec<Entry<'_>> {
-    let mut lines = data.lines();
-    assert_eq!(lines.next(), Some("word\tclass\tsource\treview_status"));
     let mut entries: Vec<Entry<'_>> = Vec::new();
-    for line in lines.filter(|line| !line.trim().is_empty()) {
-        let fields: Vec<_> = line.split('\t').collect();
-        assert_eq!(fields.len(), 4, "expected four fields: {line}");
-        let (word, class, source, status) = (fields[0], fields[1], fields[2], fields[3]);
+    for (line_number, [word, class, source, _status]) in
+        varnavinyas_types::parse_reviewed_tsv_rows::<4>(data, "word\tclass\tsource\treview_status")
+    {
+        assert!(!word.is_empty(), "missing provenance on line {line_number}");
         assert!(
-            !word.is_empty() && !source.is_empty(),
-            "missing provenance: {line}"
+            word.ends_with('ी'),
+            "not an ई-final source example on line {line_number}: {word}"
         );
-        assert_eq!(status, "reviewed", "unreviewed semantic class: {line}");
-        assert!(word.ends_with('ी'), "not an ई-final source example: {line}");
         let (source_code, rule_code, explanation) = match class {
             "feminine_adjective" => (
                 "Notices-3(क)(ऊ)-4",
@@ -50,15 +46,15 @@ fn parse_inventory(data: &str) -> Vec<Entry<'_>> {
                 "PS-Saisanik-ह्रस्वदीर्घ-(थ)-सजीव",
                 "शैक्षणिक व्याकरण (थ): सूचीकृत सजीव नामका अन्त्यमा ईकार दीर्घ हुन्छ",
             ),
-            _ => panic!("unknown semantic class: {line}"),
+            _ => panic!("unknown semantic class on line {line_number}: {class}"),
         };
         assert!(
             source.split(';').any(|code| code == source_code),
-            "class/source mismatch: {line}"
+            "class/source mismatch on line {line_number}: {word}"
         );
         assert!(
             !entries.iter().any(|entry| entry.word == word),
-            "duplicate example: {line}"
+            "duplicate example on line {line_number}: {word}"
         );
         entries.push(Entry {
             word,

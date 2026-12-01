@@ -8,30 +8,30 @@ static IRREGULAR_LINKS: LazyLock<Vec<(&str, &str)>> =
     LazyLock::new(|| parse_linking_forms(LINKING_FORMS));
 
 fn parse_linking_forms(data: &str) -> Vec<(&str, &str)> {
-    let mut lines = data.lines();
-    assert_eq!(
-        lines.next(),
-        Some("linking_form\tinfinitive\tsource\treview_status")
-    );
     let mut rows = Vec::new();
-    for line in lines.filter(|line| !line.trim().is_empty()) {
-        let fields: Vec<_> = line.split('\t').collect();
-        assert_eq!(fields.len(), 4, "invalid linking form: {line}");
+    for (line_number, [linking_form, infinitive, _source, _status]) in
+        varnavinyas_types::parse_reviewed_tsv_rows::<4>(
+            data,
+            "linking_form\tinfinitive\tsource\treview_status",
+        )
+    {
         assert!(
-            fields[..3].iter().all(|field| !field.trim().is_empty()),
-            "missing linking evidence: {line}"
+            !linking_form.trim().is_empty() && !infinitive.trim().is_empty(),
+            "missing linking evidence on line {line_number}"
         );
-        assert_eq!(fields[3], "reviewed", "unreviewed linking form: {line}");
         assert!(
-            fields[0].ends_with('ि') || fields[0].ends_with('इ'),
-            "not a short linking form: {line}"
+            linking_form.ends_with('ि') || linking_form.ends_with('इ'),
+            "not a short linking form on line {line_number}: {linking_form}"
         );
-        assert!(fields[1].ends_with("नु"), "not an infinitive: {line}");
         assert!(
-            !rows.iter().any(|(form, _)| *form == fields[0]),
-            "duplicate linking form: {line}"
+            infinitive.ends_with("नु"),
+            "not an infinitive on line {line_number}: {infinitive}"
         );
-        rows.push((fields[0], fields[1]));
+        assert!(
+            !rows.iter().any(|(form, _)| *form == linking_form),
+            "duplicate linking form on line {line_number}: {linking_form}"
+        );
+        rows.push((linking_form, infinitive));
     }
     rows
 }

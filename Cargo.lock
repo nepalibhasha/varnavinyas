@@ -2246,6 +2246,7 @@ dependencies = [
  "varnavinyas-prakriya",
  "varnavinyas-samasa",
  "varnavinyas-shabda",
+ "varnavinyas-types",
  "varnavinyas-vyakaran",
 ]
 
@@ -2261,6 +2262,7 @@ dependencies = [
  "varnavinyas-kosha",
  "varnavinyas-sandhi",
  "varnavinyas-shabda",
+ "varnavinyas-types",
 ]
 
 [[package]]
@@ -2286,6 +2288,7 @@ dependencies = [
  "varnavinyas-akshar",
  "varnavinyas-kosha",
  "varnavinyas-sandhi",
+ "varnavinyas-types",
 ]
 
 [[package]]
@@ -2322,6 +2325,7 @@ dependencies = [
  "thiserror 2.0.18",
  "varnavinyas-kosha",
  "varnavinyas-shabda",
+ "varnavinyas-types",
 ]
 
 [[package]]

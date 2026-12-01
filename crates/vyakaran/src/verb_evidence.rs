@@ -23,39 +23,36 @@ struct Ending<'a> {
 }
 
 fn parse_endings(data: &str) -> Vec<Ending<'_>> {
-    let mut lines = data.lines();
-    assert_eq!(lines.next(), Some("ending\tform\tsource\treview_status"));
     let mut out: Vec<Ending<'_>> = Vec::new();
-    for line in lines {
-        let fields: Vec<_> = line.split('\t').collect();
-        assert_eq!(fields.len(), 4, "invalid verb ending: {line}");
+    for (line_number, [suffix, form_code, source, _status]) in
+        varnavinyas_types::parse_reviewed_tsv_rows::<4>(data, "ending\tform\tsource\treview_status")
+    {
         assert!(
-            fields.iter().all(|field| !field.is_empty()),
-            "missing verb evidence: {line}"
+            !suffix.is_empty() && !form_code.is_empty(),
+            "missing verb evidence on line {line_number}"
         );
-        assert_eq!(fields[3], "reviewed", "unreviewed verb ending: {line}");
         assert!(
-            fields[2]
+            source
                 .split(';')
-                .any(|source| source == "reviewed-regular-aaunu"),
-            "wrong verb family: {line}"
+                .any(|entry_source| entry_source == "reviewed-regular-aaunu"),
+            "wrong verb family on line {line_number}: {source}"
         );
-        assert!(fields[0].starts_with('ा'), "not an आउनु ending: {line}");
         assert!(
-            !out.iter().any(|ending| ending.suffix == fields[0]),
-            "duplicate verb ending: {line}"
+            suffix.starts_with('ा'),
+            "not an आउनु ending on line {line_number}: {suffix}"
         );
-        let form = match fields[1] {
+        assert!(
+            !out.iter().any(|ending| ending.suffix == suffix),
+            "duplicate verb ending on line {line_number}: {suffix}"
+        );
+        let form = match form_code {
             "finite" => VerbForm::Finite,
             "participle" => VerbForm::Participle,
             "infinitive" => VerbForm::Infinitive,
             "converb" => VerbForm::Converb,
-            _ => panic!("unknown verb form: {line}"),
+            _ => panic!("unknown verb form on line {line_number}: {form_code}"),
         };
-        out.push(Ending {
-            suffix: fields[0],
-            form,
-        });
+        out.push(Ending { suffix, form });
     }
     out
 }

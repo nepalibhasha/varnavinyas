@@ -1,3 +1,7 @@
+pub mod tsv;
+
+pub use tsv::{parse_reviewed_tsv_rows, parse_tsv_rows};
+
 /// शब्दउत्पत्ति वर्गीकरण।
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Origin {

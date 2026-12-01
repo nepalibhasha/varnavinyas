@@ -24,37 +24,34 @@ struct Entry<'a> {
 }
 
 fn parse_inventory(data: &str) -> Vec<Entry<'_>> {
-    let mut lines = data.lines();
-    assert_eq!(
-        lines.next(),
-        Some(
-            "short\tlong\tinfinitive\tleft_contexts\tright_contexts\tright_infinitives\tobject_lemmas\tkind\tsource\treview_status"
-        )
-    );
     let mut entries: Vec<Entry<'_>> = Vec::new();
-    for line in lines.filter(|line| !line.trim().is_empty()) {
-        let f: Vec<_> = line.split('\t').collect();
-        assert_eq!(f.len(), 10, "invalid converb row: {line}");
+    for (line_number, f) in varnavinyas_types::parse_reviewed_tsv_rows::<10>(
+        data,
+        "short\tlong\tinfinitive\tleft_contexts\tright_contexts\tright_infinitives\tobject_lemmas\tkind\tsource\treview_status",
+    ) {
         assert!(
             f.iter().all(|field| !field.is_empty()),
-            "missing field: {line}"
+            "missing field on line {line_number}"
         );
-        assert_eq!(f[9], "reviewed", "unreviewed frame: {line}");
         assert!(
             f[8].split(';').any(|source| source == SOURCE),
-            "missing rule source: {line}"
+            "missing rule source on line {line_number}"
         );
         let stem = f[0]
             .strip_suffix('ि')
             .or_else(|| f[0].strip_suffix('इ'))
             .expect("short final i");
         let expected = format!("{stem}{}", if f[0].ends_with('ि') { "ी" } else { "ई" });
-        assert_eq!(f[1], expected, "not a final-i pair: {line}");
-        assert!(f[2].ends_with("नु"), "not an infinitive: {line}");
+        assert_eq!(f[1], expected, "not a final-i pair on line {line_number}");
+        assert!(
+            f[2].ends_with("नु"),
+            "not an infinitive on line {line_number}"
+        );
         assert!(
             !entries.iter().any(|entry| entry.short == f[0]),
-            "duplicate converb: {line}"
+            "duplicate converb on line {line_number}"
         );
+        let line = f[0];
         entries.push(Entry {
             short: f[0],
             long: f[1],

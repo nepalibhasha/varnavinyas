@@ -11,30 +11,24 @@ pub(crate) fn suffix_kind(form: &str) -> Option<AffixKind> {
 }
 
 fn parse(data: &str) -> Vec<(&str, AffixKind)> {
-    let mut lines = data.lines();
-    assert_eq!(lines.next(), Some("form\tkind\tsource\treview_status"));
     let mut forms = Vec::new();
-    for line in lines.filter(|line| !line.trim().is_empty()) {
-        let fields: Vec<_> = line.split('\t').collect();
-        assert_eq!(fields.len(), 4, "invalid relational suffix: {line}");
+    for (line_number, [form, kind_code, _source, _status]) in
+        varnavinyas_types::parse_reviewed_tsv_rows::<4>(data, "form\tkind\tsource\treview_status")
+    {
         assert!(
-            !fields[0].is_empty() && !fields[2].is_empty(),
-            "missing relational suffix evidence: {line}"
-        );
-        assert_eq!(
-            fields[3], "reviewed",
-            "unreviewed relational suffix: {line}"
+            !form.is_empty(),
+            "missing relational suffix evidence on line {line_number}"
         );
         assert!(
-            !forms.iter().any(|(form, _)| *form == fields[0]),
-            "duplicate relational suffix: {line}"
+            !forms.iter().any(|(existing, _)| *existing == form),
+            "duplicate relational suffix on line {line_number}: {form}"
         );
-        let kind = match fields[1] {
+        let kind = match kind_code {
             "postposition" => AffixKind::Postposition,
             "comparison_marker" => AffixKind::ComparisonMarker,
-            _ => panic!("unsupported relational suffix kind: {line}"),
+            _ => panic!("unsupported relational suffix kind on line {line_number}: {kind_code}"),
         };
-        forms.push((fields[0], kind));
+        forms.push((form, kind));
     }
     forms
 }

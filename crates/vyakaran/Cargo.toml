@@ -7,10 +7,11 @@ repository.workspace = true
 description = "Morphological analysis for Nepali"
 
 [features]
-verb-evidence = ["dep:varnavinyas-kosha"]
+verb-evidence = ["dep:varnavinyas-kosha", "dep:varnavinyas-types"]
 vyakaran-mvp = ["verb-evidence", "dep:varnavinyas-shabda"]
 
 [dependencies]
 thiserror = { workspace = true }
 varnavinyas-kosha = { workspace = true, optional = true }
 varnavinyas-shabda = { workspace = true, optional = true }
+varnavinyas-types = { workspace = true, optional = true }

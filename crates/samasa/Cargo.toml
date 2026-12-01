@@ -9,4 +9,5 @@ description = "Heuristic samasa (compound) analysis for Nepali/Sanskrit words"
 [dependencies]
 varnavinyas-akshar = { workspace = true }
 varnavinyas-kosha = { workspace = true }
+varnavinyas-types = { workspace = true }
 varnavinyas-sandhi = { workspace = true }

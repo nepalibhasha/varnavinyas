@@ -15,37 +15,29 @@ pub(super) fn phrases() -> &'static [Phrase<'static>] {
 }
 
 fn parse(data: &str) -> Vec<Phrase<'_>> {
-    let mut lines = data.lines();
-    assert_eq!(lines.next(), Some("left\tright\tsource\treview_status"));
     let mut phrases: Vec<Phrase<'_>> = Vec::new();
-    for line in lines.filter(|line| !line.trim().is_empty()) {
-        let fields: Vec<_> = line.split('\t').collect();
-        assert_eq!(fields.len(), 4, "invalid spacing pair: {line}");
+    for (line_number, [left, right, source, _status]) in
+        varnavinyas_types::parse_reviewed_tsv_rows::<4>(data, "left\tright\tsource\treview_status")
+    {
         assert!(
-            fields.iter().all(|f| !f.is_empty()),
-            "missing field: {line}"
+            !left.is_empty() && !right.is_empty(),
+            "missing field on line {line_number}"
         );
         assert!(
-            fields[..2]
+            [left, right]
                 .iter()
                 .all(|f| !f.chars().any(char::is_whitespace)),
-            "spacing pair members must be single words: {line}"
+            "spacing pair members must be single words on line {line_number}"
         );
         assert!(
-            fields[2].split(';').any(|s| s == SOURCE),
-            "missing rule source: {line}"
+            source.split(';').any(|s| s == SOURCE),
+            "missing rule source on line {line_number}: {source}"
         );
-        assert_eq!(fields[3], "reviewed", "unreviewed spacing pair: {line}");
         assert!(
-            !phrases
-                .iter()
-                .any(|p| p.left == fields[0] && p.right == fields[1]),
-            "duplicate spacing pair: {line}"
+            !phrases.iter().any(|p| p.left == left && p.right == right),
+            "duplicate spacing pair on line {line_number}: {left} {right}"
         );
-        phrases.push(Phrase {
-            left: fields[0],
-            right: fields[1],
-        });
+        phrases.push(Phrase { left, right });
     }
     phrases
 }

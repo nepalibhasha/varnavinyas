@@ -15,6 +15,7 @@ grammar-pass = ["dep:varnavinyas-samasa", "varnavinyas-vyakaran/vyakaran-mvp"]
 [dependencies]
 varnavinyas-akshar = { workspace = true }
 varnavinyas-kosha = { workspace = true }
+varnavinyas-types = { workspace = true }
 varnavinyas-shabda = { workspace = true }
 varnavinyas-prakriya = { workspace = true }
 varnavinyas-lekhya = { workspace = true }

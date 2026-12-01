@@ -11,6 +11,7 @@ varnavinyas-akshar = { workspace = true }
 varnavinyas-shabda = { workspace = true }
 varnavinyas-sandhi = { workspace = true }
 varnavinyas-kosha = { workspace = true }
+varnavinyas-types = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 

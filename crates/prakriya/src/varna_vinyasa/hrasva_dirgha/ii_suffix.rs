@@ -10,20 +10,20 @@ pub(super) fn is_reviewed_derivative(word: &str) -> bool {
 }
 
 fn parse_inventory(data: &str) -> Vec<&str> {
-    let mut lines = data.lines();
-    assert_eq!(lines.next(), Some("root\toutput\tsource\treview_status"));
     let mut outputs = Vec::new();
-    for line in lines.filter(|line| !line.trim().is_empty()) {
-        let fields: Vec<_> = line.split('\t').collect();
-        assert_eq!(fields.len(), 4, "expected four fields: {line}");
-        let (root, output, source, status) = (fields[0], fields[1], fields[2], fields[3]);
-        assert!(
-            !root.is_empty() && !source.is_empty(),
-            "missing provenance: {line}"
+    for (line_number, [root, output, _source, _status]) in
+        varnavinyas_types::parse_reviewed_tsv_rows::<4>(data, "root\toutput\tsource\treview_status")
+    {
+        assert!(!root.is_empty(), "missing provenance on line {line_number}");
+        assert_eq!(
+            output,
+            format!("{root}ी"),
+            "invalid ई derivative on line {line_number}: {root} -> {output}"
         );
-        assert_eq!(status, "reviewed", "unreviewed derivative: {line}");
-        assert_eq!(output, format!("{root}ी"), "invalid ई derivative: {line}");
-        assert!(!outputs.contains(&output), "duplicate derivative: {line}");
+        assert!(
+            !outputs.contains(&output),
+            "duplicate derivative on line {line_number}: {output}"
+        );
         outputs.push(output);
     }
     outputs
@@ -47,7 +47,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "unreviewed derivative")]
+    #[should_panic(expected = "unreviewed")]
     fn unreviewed_row_is_rejected() {
         parse_inventory("root\toutput\tsource\treview_status\nयोग\tयोगी\tNotices-3(क)(ऊ)-1\tdraft");
     }

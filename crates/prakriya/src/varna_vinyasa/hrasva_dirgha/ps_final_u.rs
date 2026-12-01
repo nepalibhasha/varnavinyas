@@ -12,25 +12,21 @@ pub(super) fn is_reviewed_example(word: &str) -> bool {
 }
 
 fn parse_inventory(data: &str) -> Vec<&str> {
-    let mut lines = data.lines();
-    assert_eq!(lines.next(), Some("word\tsource\treview_status"));
     let mut words = Vec::new();
-    for line in lines.filter(|line| !line.trim().is_empty()) {
-        let fields: Vec<_> = line.split('\t').collect();
-        assert_eq!(fields.len(), 3, "expected three fields: {line}");
-        let (word, source, status) = (fields[0], fields[1], fields[2]);
-        assert!(
-            !word.is_empty() && !source.is_empty(),
-            "missing provenance: {line}"
-        );
-        assert_eq!(status, "reviewed", "unreviewed example: {line}");
+    for (line_number, [word, _source, _status]) in
+        varnavinyas_types::parse_reviewed_tsv_rows::<3>(data, "word\tsource\treview_status")
+    {
+        assert!(!word.is_empty(), "missing provenance on line {line_number}");
         assert!(
             ["नु", "भु", "धु", "रु", "लु"]
                 .iter()
                 .any(|ending| word.ends_with(ending)),
-            "not a source final-उ class: {line}"
+            "not a source final-उ class on line {line_number}: {word}"
         );
-        assert!(!words.contains(&word), "duplicate example: {line}");
+        assert!(
+            !words.contains(&word),
+            "duplicate example on line {line_number}: {word}"
+        );
         words.push(word);
     }
     words
@@ -56,7 +52,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "unreviewed example")]
+    #[should_panic(expected = "unreviewed")]
     fn unreviewed_row_is_rejected() {
         parse_inventory("word\tsource\treview_status\nप्रभु\tPS-Saisanik-(छ)\tdraft");
     }

@@ -345,44 +345,24 @@ fn normalize_ps_sanskrit_va_to_ba(input: &str, kosha: &Kosha) -> Option<String> 
 }
 
 fn parse_ps_sanskrit_va_to_ba_inventory(data: &'static str) -> Vec<PsSanskritVaToBaEntry> {
-    let mut lines = data.lines();
-    let header = lines
-        .next()
-        .expect("PS Sanskrit va-to-ba inventory must have a header");
-    assert_eq!(
-        header, "input\toutput\tmatch_kind\tsource\treview_status",
-        "unexpected PS Sanskrit va-to-ba inventory header"
-    );
-
     let mut entries = Vec::new();
-    for (line_idx, line) in lines.enumerate() {
-        if line.trim().is_empty() {
-            continue;
-        }
-        let fields: Vec<&'static str> = line.split('\t').collect();
-        assert_eq!(
-            fields.len(),
-            5,
-            "PS Sanskrit va-to-ba inventory line {} must have 5 TSV fields",
-            line_idx + 2
-        );
-        let [input, output, match_kind_code, source, review_status] =
-            <[&'static str; 5]>::try_from(fields).expect("checked field count");
+    for (line_number, [input, output, match_kind_code, source, review_status]) in
+        varnavinyas_types::parse_tsv_rows::<5>(
+            data,
+            "input\toutput\tmatch_kind\tsource\treview_status",
+        )
+    {
         assert!(
             !input.is_empty() && !output.is_empty(),
-            "PS Sanskrit va-to-ba inventory line {} has empty input/output",
-            line_idx + 2
+            "PS Sanskrit va-to-ba inventory line {line_number} has empty input/output",
         );
         assert!(
             !source.is_empty() && !review_status.is_empty(),
-            "PS Sanskrit va-to-ba inventory line {} must include provenance fields",
-            line_idx + 2
+            "PS Sanskrit va-to-ba inventory line {line_number} must include provenance fields",
         );
         let match_kind = PsSanskritVaToBaMatch::from_code(match_kind_code).unwrap_or_else(|| {
             panic!(
-                "PS Sanskrit va-to-ba inventory line {} has unknown match kind `{}`",
-                line_idx + 2,
-                match_kind_code
+                "PS Sanskrit va-to-ba inventory line {line_number} has unknown match kind `{match_kind_code}`",
             )
         });
         entries.push(PsSanskritVaToBaEntry {

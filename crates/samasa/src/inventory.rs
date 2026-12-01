@@ -19,43 +19,42 @@ pub(super) fn lookup(word: &str) -> Option<&'static Entry<'static>> {
 }
 
 fn parse_inventory(data: &str) -> Vec<Entry<'_>> {
-    let mut lines = data.lines();
-    assert_eq!(
-        lines.next(),
-        Some("word\tleft\tright\tsamasa_type\tvigraha\tsource\treview_status")
-    );
     let mut entries: Vec<Entry<'_>> = Vec::new();
-    for line in lines.filter(|line| !line.trim().is_empty()) {
-        let fields: Vec<_> = line.split('\t').collect();
-        assert_eq!(fields.len(), 7, "expected seven fields: {line}");
+    for (line_number, [word, left, right, samasa_code, vigraha, _source, _status]) in
+        varnavinyas_types::parse_reviewed_tsv_rows::<7>(
+            data,
+            "word\tleft\tright\tsamasa_type\tvigraha\tsource\treview_status",
+        )
+    {
         assert!(
-            fields[..6].iter().all(|field| !field.trim().is_empty()),
-            "missing formation or provenance: {line}"
-        );
-        assert_eq!(fields[6], "reviewed", "unreviewed compound: {line}");
-        assert!(
-            fields[0] != fields[1] && fields[0] != fields[2],
-            "self-repeating compound: {line}"
+            [word, left, right, samasa_code, vigraha]
+                .iter()
+                .all(|field| !field.trim().is_empty()),
+            "missing formation or provenance on line {line_number}"
         );
         assert!(
-            !entries.iter().any(|entry| entry.word == fields[0]),
-            "duplicate compound: {line}"
+            word != left && word != right,
+            "self-repeating compound on line {line_number}: {word}"
         );
-        let samasa_type = match fields[3] {
+        assert!(
+            !entries.iter().any(|entry| entry.word == word),
+            "duplicate compound on line {line_number}: {word}"
+        );
+        let samasa_type = match samasa_code {
             "Tatpurusha" => SamasaType::Tatpurusha,
             "Karmadharaya" => SamasaType::Karmadharaya,
             "Dvigu" => SamasaType::Dvigu,
             "Bahuvrihi" => SamasaType::Bahuvrihi,
             "Dvandva" => SamasaType::Dvandva,
             "Avyayibhava" => SamasaType::Avyayibhava,
-            _ => panic!("unsupported reviewed samasa type: {line}"),
+            _ => panic!("unsupported reviewed samasa type on line {line_number}: {samasa_code}"),
         };
         entries.push(Entry {
-            word: fields[0],
-            left: fields[1],
-            right: fields[2],
+            word,
+            left,
+            right,
             samasa_type,
-            vigraha: fields[4],
+            vigraha,
         });
     }
     entries
@@ -85,7 +84,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "missing formation or provenance")]
+    #[should_panic(expected = "missing provenance")]
     fn missing_source_is_rejected() {
         parse_inventory(&format!(
             "{HEADER}एकचक्र\tएक\tचक्र\tDvigu\tएक चक्र\t\treviewed"
@@ -93,7 +92,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "unreviewed compound")]
+    #[should_panic(expected = "unreviewed")]
     fn unreviewed_row_is_rejected() {
         parse_inventory(&format!(
             "{HEADER}एकचक्र\tएक\tचक्र\tDvigu\tएक चक्र\tPragya\tdraft"

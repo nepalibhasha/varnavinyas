@@ -353,46 +353,23 @@ fn parse_headwords(headwords_data: &'static str) -> Vec<WordEntry> {
 
 /// Parse reviewed lexicon quality overrides from TSV text.
 fn parse_lexicon_overrides(overrides_data: &'static str) -> Vec<LexiconOverride> {
-    let mut lines = overrides_data.lines();
-    let header = lines
-        .next()
-        .expect("lexicon overrides must have a header row");
-    assert_eq!(
-        header, "word\ttier\treason\tsource\treview_status",
-        "unexpected lexicon override header"
-    );
-
     let mut overrides = Vec::new();
-    for (line_idx, line) in lines.enumerate() {
-        if line.trim().is_empty() {
-            continue;
-        }
-        let fields: Vec<&'static str> = line.split('\t').collect();
-        assert_eq!(
-            fields.len(),
-            5,
-            "lexicon override line {} must have 5 TSV fields",
-            line_idx + 2
-        );
-
-        let [word, tier_code, reason, source, review_status] =
-            <[&'static str; 5]>::try_from(fields).expect("checked field count");
+    for (line_number, [word, tier_code, reason, source, review_status]) in
+        varnavinyas_types::parse_tsv_rows::<5>(
+            overrides_data,
+            "word\ttier\treason\tsource\treview_status",
+        )
+    {
         assert!(
             !word.is_empty(),
-            "lexicon override line {} has empty word",
-            line_idx + 2
+            "lexicon override line {line_number} has empty word",
         );
         assert!(
             !reason.is_empty() && !source.is_empty() && !review_status.is_empty(),
-            "lexicon override line {} must include provenance fields",
-            line_idx + 2
+            "lexicon override line {line_number} must include provenance fields",
         );
         let tier = LexiconTier::from_code(tier_code).unwrap_or_else(|| {
-            panic!(
-                "lexicon override line {} has unknown tier `{}`",
-                line_idx + 2,
-                tier_code
-            )
+            panic!("lexicon override line {line_number} has unknown tier `{tier_code}`",)
         });
         overrides.push(LexiconOverride {
             word,
