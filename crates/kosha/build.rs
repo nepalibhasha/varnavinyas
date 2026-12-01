@@ -11,6 +11,7 @@ fn main() {
     let words_path = manifest_dir.join("../../data/words.txt");
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let fst_out = out_dir.join("words.fst");
+    let shaping_out = out_dir.join("shaping_words.txt");
 
     // Trigger rebuild only when the word list changes.
     println!("cargo:rerun-if-changed={}", words_path.display());
@@ -21,8 +22,18 @@ fn main() {
 
     // words.txt is pre-sorted by UTF-8 bytes (LC_ALL=C sort).
     let fst_bytes = build_fst_set(&words);
-
     std::fs::write(&fst_out, &fst_bytes).expect("failed to write pre-built FST");
+
+    // Emit only words containing ZWNJ/ZWJ so runtime alias setup avoids
+    // streaming all ~209K FST entries on startup.
+    let mut shaping_words = String::new();
+    for word in &words {
+        if word.contains(['\u{200c}', '\u{200d}']) {
+            shaping_words.push_str(word);
+            shaping_words.push('\n');
+        }
+    }
+    std::fs::write(&shaping_out, shaping_words).expect("failed to write shaping words");
 }
 
 fn build_fst_set(words: &[&str]) -> Vec<u8> {
