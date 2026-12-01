@@ -124,7 +124,7 @@
 
 ## case=gold-correct mode=default bytes=3153 diagnostics=0
 
-## case=grammar-fixtures mode=grammar bytes=810 diagnostics=8
+## case=grammar-fixtures mode=grammar bytes=1450 diagnostics=16
 000	span=13-25	kind=Ambiguous	category=HrasvaDirgha	rule=VarnaVinyasNiyam("PS-Saisanik-ह\u{94d}रस\u{94d}वदीर\u{94d}घ-(भ)-context-क\u{943}दन\u{94d}त")	confidence=0.72	incorrect=लेखि	correction=लेखी	explanation=शैक्षणिक व्याकरण (भ): यहाँ 'लेख्नु' को एर-अर्थक क्रिया प्रयोग भएको हो भने 'लेखी' लेखिन्छ। 'लेखि' को नाम वा अव्यय अर्थमा ह्रस्व नै सही हुन्छ; अभिप्राय हेरेर मात्र सुधार गर्नुहोस्	alternates=
 001	span=152-176	kind=Variant	category=Sandhi	rule=Vyakaran("samasa-heuristic")	confidence=0.82	incorrect=सूर्योदय	correction=सूर्य + उदय	explanation=समास सम्भावना (Tatpurusha): सूर्य को उदय	alternates=
 002	span=190-211	kind=Variant	category=Sandhi	rule=Vyakaran("samasa-heuristic")	confidence=0.84	incorrect=महोत्सव	correction=महा + उत्सव	explanation=समास सम्भावना (Karmadharaya): महा उत्सव	alternates=
@@ -133,6 +133,14 @@
 005	span=724-754	kind=Variant	category=Sandhi	rule=Vyakaran("samasa-heuristic")	confidence=0.82	incorrect=सूर्योदयमा	correction=सूर्य + उदय + मा	explanation=समास सम्भावना (Tatpurusha): सूर्य को उदय; बाहिरी प्रत्यय/निपात: मा	alternates=
 006	span=755-782	kind=Variant	category=Sandhi	rule=Vyakaran("samasa-heuristic")	confidence=0.77	incorrect=मापदण्डको	correction=माप + दण्ड + को	explanation=समास सम्भावना (Tatpurusha): मापन गर्ने साधन; बाहिरी प्रत्यय/निपात: को	alternates=
 007	span=783-810	kind=Variant	category=Sandhi	rule=Vyakaran("samasa-heuristic")	confidence=0.84	incorrect=पूर्वाधार	correction=पूर्व + आधार	explanation=समास सम्भावना (Karmadharaya): पहिलेको आवश्यक आधार	alternates=
+008	span=824-836	kind=Ambiguous	category=HrasvaDirgha	rule=VarnaVinyasNiyam("PS-Saisanik-ह\u{94d}रस\u{94d}वदीर\u{94d}घ-(भ)-context-क\u{943}दन\u{94d}त")	confidence=0.72	incorrect=पकाइ	correction=पकाई	explanation=शैक्षणिक व्याकरण (भ): यहाँ 'पकाउनु' को एर-अर्थक क्रिया प्रयोग भएको हो भने 'पकाई' लेखिन्छ। 'पकाइ' को नाम वा अव्यय अर्थमा ह्रस्व नै सही हुन्छ; अभिप्राय हेरेर मात्र सुधार गर्नुहोस्	alternates=
+009	span=866-878	kind=Ambiguous	category=HrasvaDirgha	rule=VarnaVinyasNiyam("PS-Saisanik-ह\u{94d}रस\u{94d}वदीर\u{94d}घ-(भ)-context-क\u{943}दन\u{94d}त")	confidence=0.72	incorrect=बनाइ	correction=बनाई	explanation=शैक्षणिक व्याकरण (भ): यहाँ 'बनाउनु' को एर-अर्थक क्रिया प्रयोग भएको हो भने 'बनाई' लेखिन्छ। 'बनाइ' को नाम वा अव्यय अर्थमा ह्रस्व नै सही हुन्छ; अभिप्राय हेरेर मात्र सुधार गर्नुहोस्	alternates=
+010	span=914-929	kind=Ambiguous	category=HrasvaDirgha	rule=VarnaVinyasNiyam("PS-Saisanik-ह\u{94d}रस\u{94d}वदीर\u{94d}घ-(भ)-context-क\u{943}दन\u{94d}त")	confidence=0.72	incorrect=मिलाइ	correction=मिलाई	explanation=शैक्षणिक व्याकरण (भ): यहाँ 'मिलाउनु' को एर-अर्थक क्रिया प्रयोग भएको हो भने 'मिलाई' लेखिन्छ। 'मिलाइ' को नाम वा अव्यय अर्थमा ह्रस्व नै सही हुन्छ; अभिप्राय हेरेर मात्र सुधार गर्नुहोस्	alternates=
+011	span=952-1013	kind=Variant	category=ShuddhaTable	rule=Vyakaran("section4-phrase-style")	confidence=0.78	incorrect=कार्यक्रमको सम्बन्धमा	correction=कार्यक्रमका सम्बन्धमा	explanation=Section 4 शैली सुझाव: सम्बन्धमा अघि बहुवचन कारकमा का उपयुक्त हुन्छ	alternates=
+012	span=1040-1138	kind=Variant	category=ShuddhaTable	rule=Vyakaran("section4-phrase-style")	confidence=0.78	incorrect=म सबैलाई हार्दिक स्वागत गर्न चाहन्छु	correction=म सबैलाई हार्दिक स्वागत गर्छु	explanation=Section 4 शैली सुझाव: वक्तव्य शैलीमा प्रत्यक्ष स्वागत गर्छु रूप स्पष्ट हुन्छ	alternates=
+013	span=1142-1221	kind=Variant	category=ShuddhaTable	rule=Vyakaran("section4-phrase-style")	confidence=0.78	incorrect=यहाँको सहयोगप्रति म कृतघ्न छु	correction=यहाँको सहयोगप्रति म कृतज्ञ छु	explanation=Section 4 शैली सुझाव: कृतघ्न र कृतज्ञ अर्थ भिन्न छन्	alternates=
+014	span=1225-1243	kind=Variant	category=Sandhi	rule=Vyakaran("samasa-heuristic")	confidence=0.82	incorrect=हिमालय	correction=हिम + आलय	explanation=समास सम्भावना (Tatpurusha): हिम को आलय	alternates=
+015	span=1267-1285	kind=Variant	category=Sandhi	rule=Vyakaran("samasa-heuristic")	confidence=0.75	incorrect=दालभात	correction=दाल + भात	explanation=समास सम्भावना (Dvandva): दाल र भात	alternates=
 
 ## case=government-notice-excerpt mode=default bytes=1029 diagnostics=3
 000	span=790-820	kind=Error	category=ShuddhaTable	rule=VarnaVinyasNiyam("3(घ)")	confidence=0.89	incorrect=नेपालसरकार	correction=नेपाल सरकार	explanation=शैक्षणिक व्याकरण पदवियोग (ख): समास भए पनि यस्ता संस्थागत/विषयगत पदहरू अलग डिकामा लेखिन्छन् ।	alternates=

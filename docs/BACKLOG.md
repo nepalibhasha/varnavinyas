@@ -113,10 +113,10 @@ Keep `crates/prakriya/src/correction_table.rs` from becoming a second rule engin
 ### 5. Evaluation And Fixture Coverage
 
 - [ ] Resolve the remaining 11 entries in `docs/tests/needs_review.toml` into either `gold.toml`, explicit deferrals, or source-policy notes (9 verified entries promoted to `gold.toml`, including `दूध → दुध` and `बूढो → बुढो` via reviewed `data/lexicon_overrides.tsv` entries, and `एकाइ` retired as a confirmed source print defect).
-- [ ] Expand `docs/tests/grammar_sentences.toml`; it currently has 14 sentence fixtures and two disabled expectations.
-- [ ] Decide whether to promote, keep suppressed, or remove disabled low-confidence grammar expectations:
-  - `ergative-le-intransitive`
-  - `genitive-mismatch-plural`
+- [x] Expand `docs/tests/grammar_sentences.toml`; now 24 sentence fixtures covering converbs, phrase style, samasa notes, and negative controls.
+- [x] Decide whether to promote, keep suppressed, or remove disabled low-confidence grammar expectations:
+  - `ergative-le-intransitive`: retired dead heuristic pending clause/syntax analysis (negative fixture and suppression test preserved)
+  - `genitive-mismatch-plural`: retired dead heuristic pending clause/syntax analysis (negative fixture and suppression test preserved)
 - [x] Expand reviewed compound evidence beyond the initial five interpretations;
   `docs/tests/samasa_gold.toml` now gates 18 reviewed winners across all six `SamasaType` classes and 20 negative cases.
 - [x] Expand `docs/tests/morph_gold.toml` beyond the initial MVP morphology set (`docs/tests/morph_gold.toml` now has 44 nominal, verbal, and polarity fixtures).

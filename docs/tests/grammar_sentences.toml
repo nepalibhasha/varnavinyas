@@ -33,16 +33,18 @@ text = "नेपाल राम्रो देश हो।"
 expect_variant_or_ambiguous_min = 0
 expect_variant_or_ambiguous_max = 0
 
-# TODO: enable when ergative-le-intransitive rule is implemented
+# Retired low-confidence suffix heuristics remain suppressed pending clause/syntax analysis
+# (ergative-le-intransitive, genitive-mismatch-plural). Keep negative pins below.
 [[sentence]]
 text = "रामले गयो।"
 expect_variant_or_ambiguous_min = 0
+expect_variant_or_ambiguous_max = 0
 expected_rule_codes = []
 
-# TODO: enable when genitive-mismatch-plural rule is implemented
 [[sentence]]
 text = "रामको किताबहरु हराए।"
 expect_variant_or_ambiguous_min = 0
+expect_variant_or_ambiguous_max = 0
 expected_rule_codes = []
 
 [[sentence]]
@@ -79,3 +81,63 @@ text = "सूर्योदयमा मापदण्डको पूर्�
 expect_variant_or_ambiguous_min = 3
 expect_variant_or_ambiguous_max = 3
 expected_rule_codes = ["samasa-heuristic"]
+
+[[sentence]]
+text = "खाना पकाइ खायो।"
+expect_variant_or_ambiguous_min = 1
+expect_variant_or_ambiguous_max = 1
+expected_rule_codes = ["PS-Saisanik-ह्रस्वदीर्घ-(भ)-context-कृदन्त"]
+
+[[sentence]]
+text = "खाना बनाइ राख्यो।"
+expect_variant_or_ambiguous_min = 1
+expect_variant_or_ambiguous_max = 1
+expected_rule_codes = ["PS-Saisanik-ह्रस्वदीर्घ-(भ)-context-कृदन्त"]
+
+[[sentence]]
+text = "विषय मिलाइ राख्यो।"
+expect_variant_or_ambiguous_min = 1
+expect_variant_or_ambiguous_max = 1
+expected_rule_codes = ["PS-Saisanik-ह्रस्वदीर्घ-(भ)-context-कृदन्त"]
+
+[[sentence]]
+text = "कार्यक्रमको सम्बन्धमा छलफल भयो।"
+expect_variant_or_ambiguous_min = 1
+expect_variant_or_ambiguous_max = 1
+expected_rule_codes = ["section4-phrase-style"]
+
+[[sentence]]
+text = "म सबैलाई हार्दिक स्वागत गर्न चाहन्छु।"
+expect_variant_or_ambiguous_min = 1
+expect_variant_or_ambiguous_max = 1
+expected_rule_codes = ["section4-phrase-style"]
+
+[[sentence]]
+text = "यहाँको सहयोगप्रति म कृतघ्न छु।"
+expect_variant_or_ambiguous_min = 1
+expect_variant_or_ambiguous_max = 1
+expected_rule_codes = ["section4-phrase-style"]
+
+[[sentence]]
+text = "हिमालय अग्लो छ।"
+expect_variant_or_ambiguous_min = 1
+expect_variant_or_ambiguous_max = 1
+expected_rule_codes = ["samasa-heuristic"]
+
+[[sentence]]
+text = "दालभात तयार छ।"
+expect_variant_or_ambiguous_min = 1
+expect_variant_or_ambiguous_max = 1
+expected_rule_codes = ["samasa-heuristic"]
+
+[[sentence]]
+text = "रामले भात खाएको छ।"
+expect_variant_or_ambiguous_min = 0
+expect_variant_or_ambiguous_max = 0
+expected_rule_codes = []
+
+[[sentence]]
+text = "सामाजिक र धार्मिक अनुशासन आवश्यक छ।"
+expect_variant_or_ambiguous_min = 0
+expect_variant_or_ambiguous_max = 0
+expected_rule_codes = []

@@ -124,10 +124,16 @@
 
 ## case=gold-correct mode=default bytes=3153 diagnostics=0
 
-## case=grammar-fixtures mode=grammar bytes=810 diagnostics=3
+## case=grammar-fixtures mode=grammar bytes=1450 diagnostics=9
 000	span=13-25	kind=Ambiguous	category=HrasvaDirgha	rule=VarnaVinyasNiyam("PS-Saisanik-ह\u{94d}रस\u{94d}वदीर\u{94d}घ-(भ)-context-क\u{943}दन\u{94d}त")	confidence=0.72	incorrect=लेखि	correction=लेखी	explanation=शैक्षणिक व्याकरण (भ): यहाँ 'लेख्नु' को एर-अर्थक क्रिया प्रयोग भएको हो भने 'लेखी' लेखिन्छ। 'लेखि' को नाम वा अव्यय अर्थमा ह्रस्व नै सही हुन्छ; अभिप्राय हेरेर मात्र सुधार गर्नुहोस्	alternates=
 001	span=332-356	kind=Error	category=HrasvaDirgha	rule=VarnaVinyasNiyam("3(क)(ऊ)")	confidence=1.00	incorrect=किताबहरु	correction=किताबहरू	explanation=शब्दको अन्त्यमा दीर्घ ऊ आवश्यक (शब्दकोश प्रमाणित)	alternates=
 002	span=389-413	kind=Error	category=HrasvaDirgha	rule=VarnaVinyasNiyam("3(क)(ऊ)")	confidence=1.00	incorrect=किताबहरु	correction=किताबहरू	explanation=शब्दको अन्त्यमा दीर्घ ऊ आवश्यक (शब्दकोश प्रमाणित)	alternates=
+003	span=824-836	kind=Ambiguous	category=HrasvaDirgha	rule=VarnaVinyasNiyam("PS-Saisanik-ह\u{94d}रस\u{94d}वदीर\u{94d}घ-(भ)-context-क\u{943}दन\u{94d}त")	confidence=0.72	incorrect=पकाइ	correction=पकाई	explanation=शैक्षणिक व्याकरण (भ): यहाँ 'पकाउनु' को एर-अर्थक क्रिया प्रयोग भएको हो भने 'पकाई' लेखिन्छ। 'पकाइ' को नाम वा अव्यय अर्थमा ह्रस्व नै सही हुन्छ; अभिप्राय हेरेर मात्र सुधार गर्नुहोस्	alternates=
+004	span=866-878	kind=Ambiguous	category=HrasvaDirgha	rule=VarnaVinyasNiyam("PS-Saisanik-ह\u{94d}रस\u{94d}वदीर\u{94d}घ-(भ)-context-क\u{943}दन\u{94d}त")	confidence=0.72	incorrect=बनाइ	correction=बनाई	explanation=शैक्षणिक व्याकरण (भ): यहाँ 'बनाउनु' को एर-अर्थक क्रिया प्रयोग भएको हो भने 'बनाई' लेखिन्छ। 'बनाइ' को नाम वा अव्यय अर्थमा ह्रस्व नै सही हुन्छ; अभिप्राय हेरेर मात्र सुधार गर्नुहोस्	alternates=
+005	span=914-929	kind=Ambiguous	category=HrasvaDirgha	rule=VarnaVinyasNiyam("PS-Saisanik-ह\u{94d}रस\u{94d}वदीर\u{94d}घ-(भ)-context-क\u{943}दन\u{94d}त")	confidence=0.72	incorrect=मिलाइ	correction=मिलाई	explanation=शैक्षणिक व्याकरण (भ): यहाँ 'मिलाउनु' को एर-अर्थक क्रिया प्रयोग भएको हो भने 'मिलाई' लेखिन्छ। 'मिलाइ' को नाम वा अव्यय अर्थमा ह्रस्व नै सही हुन्छ; अभिप्राय हेरेर मात्र सुधार गर्नुहोस्	alternates=
+006	span=952-1013	kind=Variant	category=ShuddhaTable	rule=Vyakaran("section4-phrase-style")	confidence=0.78	incorrect=कार्यक्रमको सम्बन्धमा	correction=कार्यक्रमका सम्बन्धमा	explanation=Section 4 शैली सुझाव: सम्बन्धमा अघि बहुवचन कारकमा का उपयुक्त हुन्छ	alternates=
+007	span=1040-1138	kind=Variant	category=ShuddhaTable	rule=Vyakaran("section4-phrase-style")	confidence=0.78	incorrect=म सबैलाई हार्दिक स्वागत गर्न चाहन्छु	correction=म सबैलाई हार्दिक स्वागत गर्छु	explanation=Section 4 शैली सुझाव: वक्तव्य शैलीमा प्रत्यक्ष स्वागत गर्छु रूप स्पष्ट हुन्छ	alternates=
+008	span=1142-1221	kind=Variant	category=ShuddhaTable	rule=Vyakaran("section4-phrase-style")	confidence=0.78	incorrect=यहाँको सहयोगप्रति म कृतघ्न छु	correction=यहाँको सहयोगप्रति म कृतज्ञ छु	explanation=Section 4 शैली सुझाव: कृतघ्न र कृतज्ञ अर्थ भिन्न छन्	alternates=
 
 ## case=government-notice-excerpt mode=default bytes=1029 diagnostics=3
 000	span=790-820	kind=Error	category=ShuddhaTable	rule=VarnaVinyasNiyam("3(घ)")	confidence=0.89	incorrect=नेपालसरकार	correction=नेपाल सरकार	explanation=शैक्षणिक व्याकरण पदवियोग (ख): समास भए पनि यस्ता संस्थागत/विषयगत पदहरू अलग डिकामा लेखिन्छन् ।	alternates=
