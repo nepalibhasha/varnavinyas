@@ -15,7 +15,7 @@ The source policy remains: prefer explicit Academy rules, prefer `PS-Saisanik...
 
 - The previous “Next 4-8 Weeks” window is expired.
 - Current state now lives here instead of in a separate status page.
-- `docs/tests/gold.toml` now has 117 fixture entries, not the older 91-entry shape.
+- `docs/tests/gold.toml` now has 119 fixture entries, not the older 91-entry shape.
 - The old `अध्यन -> अध्ययन` implementation item is no longer open as an implementation bug: it exists in `docs/tests/gold.toml`, `crates/prakriya/src/correction_table.rs`, and the CLI flags it. The remaining work is source/audit cleanup because it is a stopgap, not a direct niyama derivation.
 - `parikshak` now has a corpus snapshot regression gate and a documented arbitration contract in `crates/parikshak/ARBITRATION.md`.
 - `kosha` now has lazy lexicon-tier overrides for attested forms that are unsafe as correction targets.
@@ -112,7 +112,7 @@ Keep `crates/prakriya/src/correction_table.rs` from becoming a second rule engin
 
 ### 5. Evaluation And Fixture Coverage
 
-- [ ] Resolve the remaining 13 entries in `docs/tests/needs_review.toml` into either `gold.toml`, explicit deferrals, or source-policy notes (7 verified entries promoted to `gold.toml` and `एकाइ` retired as a confirmed source print defect).
+- [ ] Resolve the remaining 11 entries in `docs/tests/needs_review.toml` into either `gold.toml`, explicit deferrals, or source-policy notes (9 verified entries promoted to `gold.toml`, including `दूध → दुध` and `बूढो → बुढो` via reviewed `data/lexicon_overrides.tsv` entries, and `एकाइ` retired as a confirmed source print defect).
 - [ ] Expand `docs/tests/grammar_sentences.toml`; it currently has 14 sentence fixtures and two disabled expectations.
 - [ ] Decide whether to promote, keep suppressed, or remove disabled low-confidence grammar expectations:
   - `ergative-le-intransitive`

@@ -8,7 +8,8 @@
 #
 # Previously resolved & promoted to gold.toml:
 # - साँस्कृतिक → सांस्कृतिक, संचालन → सञ्चालन, संपूर्ण → सम्पूर्ण,
-#   गायीका → गायिका, जातिय → जातीय, गरियेको → गरिएको, घर भित्र → घरभित्र.
+#   गायीका → गायिका, जातिय → जातीय, गरियेको → गरिएको, घर भित्र → घरभित्र,
+#   दूध → दुध, बूढो → बुढो.
 # Previously retired as a confirmed source printing typo:
 # - एकाइ → एकाइ (documented in docs/RULE_GAP_AND_CONFLICT_REVIEW.md).
 
@@ -54,30 +55,8 @@ issue = """Base pair एकिन → यकिन is already in gold.toml. This
 यकीन (with दीर्घ ई) should also be corrected to यकिन or left accepted."""
 
 # =============================================================================
-# Hrasva/Dirgha items (source-confirmed hrasva, pending lexicon-override policy)
+# Hrasva/Dirgha items (context-dependent / deferred)
 # =============================================================================
-
-[[hrasva_dirgha]]
-incorrect = "दूध"
-correct = "दुध"
-rule = "तद्भव single-meaning hrasva: दुग्ध → दुध"
-section = "Section 3(क)(अ), Rule 12"
-page = 5
-issue = """Source verified: Notices 3(क)(अ)-12 and its द्रष्टव्य explicitly prescribe
-दुध (noting दूध was the older compensatory-lengthening convention). Currently दूध
-is an attested headword in headwords.tsv, so promoting requires a reviewed
-lexicon override or explicit rule-layer handling."""
-
-[[hrasva_dirgha]]
-incorrect = "बूढो"
-correct = "बुढो"
-rule = "तद्भव single-meaning hrasva: वृद्ध → बुढो"
-section = "Section 3(क)(अ), Rule 12"
-page = 5
-issue = """Source verified: both Notices 3(क)(अ)-12 and PS-Saisanik (p.333)
-explicitly list बुढो (वृद्ध) as hrasva. Currently बूढो is an attested headword
-in headwords.tsv, so promoting requires a reviewed lexicon override or explicit
-rule-layer handling."""
 
 [[hrasva_dirgha]]
 incorrect = "सभापती"

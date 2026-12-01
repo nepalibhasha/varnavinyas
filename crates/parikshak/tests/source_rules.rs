@@ -472,7 +472,8 @@ fn reviewed_short_vowel_targets_are_not_hidden_by_alias_headwords() {
             orthography_mode: mode,
             ..CheckOptions::default()
         };
-        for (wrong, correct) in [("ठूलो", "ठुलो"), ("सीप", "सिप")] {
+        for (wrong, correct) in [("ठूलो", "ठुलो"), ("सीप", "सिप"), ("दूध", "दुध"), ("बूढो", "बुढो")]
+        {
             assert_eq!(derive(wrong).output, correct, "{wrong}");
             let ds = check_text_with_options(wrong, options);
             assert!(
@@ -481,7 +482,7 @@ fn reviewed_short_vowel_targets_are_not_hidden_by_alias_headwords() {
                 "{wrong}: {ds:?}"
             );
         }
-        for word in ["ठुलो", "सिप", "तीन", "जून", "फूल", "औषधी"]
+        for word in ["ठुलो", "सिप", "दुध", "बुढो", "तीन", "जून", "फूल", "औषधी"]
         {
             assert!(derive(word).is_correct, "{word}");
         }
