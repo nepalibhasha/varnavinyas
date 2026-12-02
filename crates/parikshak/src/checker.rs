@@ -143,15 +143,16 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
 
     if let Some(analysis) = preferred_inflection_analysis(word, lex) {
         if !analysis.suffixes.is_empty() {
-            let detached = word.strip_prefix(&analysis.stem).unwrap_or_default();
-            if should_prefer_whole_word_over_short_nipat_split(&analysis.stem, detached, lex) {
-                return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
-            }
-            if let Some(diag) = check_word_impl(&analysis.stem) {
-                return Some((
-                    reattach_detached_diagnostic(diag, word, detached),
-                    DiagnosticPass::Word,
-                ));
+            if let Some(detached) = exact_detached_suffix(word, &analysis) {
+                if should_prefer_whole_word_over_short_nipat_split(&analysis.stem, detached, lex) {
+                    return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
+                }
+                if let Some(diag) = check_word_impl(&analysis.stem) {
+                    return Some((
+                        reattach_detached_diagnostic(diag, word, detached),
+                        DiagnosticPass::Word,
+                    ));
+                }
             }
             if let Some(res) = check_inflected_rule_analyses(word, lex) {
                 return Some(res);
@@ -202,6 +203,25 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word))
 }
 
+fn exact_detached_suffix<'a>(
+    word: &'a str,
+    analysis: &varnavinyas_shabda::AffixAnalysis,
+) -> Option<&'a str> {
+    let detached = word.strip_prefix(&analysis.stem)?;
+    if detached.is_empty() {
+        return None;
+    }
+    let expected_len: usize = analysis.suffixes.iter().map(String::len).sum();
+    if detached.len() != expected_len {
+        return None;
+    }
+    let mut rest = detached;
+    for suffix in &analysis.suffixes {
+        rest = rest.strip_prefix(suffix.as_str())?;
+    }
+    rest.is_empty().then_some(detached)
+}
+
 fn preferred_inflection_analysis(
     word: &str,
     lex: &varnavinyas_kosha::Kosha,
@@ -214,7 +234,7 @@ fn preferred_inflection_analysis(
         .iter()
         .filter(|a| {
             !a.suffixes.is_empty()
-                && word.strip_prefix(&a.stem).is_some_and(|d| !d.is_empty())
+                && exact_detached_suffix(word, a).is_some()
                 && lex.lookup(&a.stem).is_some()
         })
         .max_by(|a, b| {
@@ -241,28 +261,32 @@ fn check_inflected_rule_analyses(
             .then_with(|| b.score.cmp(&a.score))
     });
 
+    let mut saw_attested_stem = false;
     for analysis in analyses {
         if analysis.suffixes.is_empty()
             || varnavinyas_akshar::split_aksharas(&analysis.stem).len() < 2
         {
             continue;
         }
-        let Some(detached) = word.strip_prefix(&analysis.stem) else {
+        let Some(detached) = exact_detached_suffix(word, &analysis) else {
             continue;
         };
-        if detached.is_empty()
-            || should_prefer_whole_word_over_short_nipat_split(&analysis.stem, detached, lex)
-        {
+        if should_prefer_whole_word_over_short_nipat_split(&analysis.stem, detached, lex) {
             continue;
         }
         let is_headword = lex.lookup(&analysis.stem).is_some();
         let is_known_word = lex.contains(&analysis.stem);
-        if !is_headword && !is_known_word {
+        let is_attested = is_headword || is_known_word;
+        if !is_attested && saw_attested_stem {
             continue;
+        }
+        if is_attested {
+            saw_attested_stem = true;
         }
         if let Some(diag) = check_word_rules(&analysis.stem) {
             if !matches!(diag.kind, DiagnosticKind::Ambiguous)
                 && diag.category != DiagnosticCategory::Halanta
+                && (is_attested || lex.is_correction_target(&diag.correction))
             {
                 let candidate = format!("{}{}", diag.correction, detached);
                 if lex.contains(&candidate)

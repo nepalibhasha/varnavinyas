@@ -2311,6 +2311,7 @@ fn migrated_pattern_rule_stems_preserve_inflected_diagnostics() {
 fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() {
     for (incorrect, expected) in [
         ("पुस्तीकामा", "पुस्तिकामा"),
+        ("बर्षसम्म", "वर्षसम्म"),
         ("मिठाईको", "मिठाइको"),
         ("मिठाईमा", "मिठाइमा"),
         ("मङ्गलवारमा", "मङ्गलबारमा"),
@@ -2343,12 +2344,14 @@ fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() 
         "पुस्तिकामा",
         "पुस्तिकाको",
         "पुस्तिकाबाट",
+        "प्रकृतिको",
         "बालिकामा",
         "भूमिकामा",
         "मिठाइको",
         "मिठाइहरूको",
         "मङ्गलबारमा",
         "धिमाको",
+        "वर्षसम्म",
         "सखरखन्डको",
         "संसदमा",
         "सीमासम्म",
