@@ -184,6 +184,8 @@ fn pronoun_alternates_require_independent_grammatical_evidence() {
         vec!["3(क)(आ)-2"],
         "medial suffix-family nouns should stay on 3(क)(आ)-2 without redundant 3(क)(आ)-3/4 alternates"
     );
+    assert_eq!(derive("परीचारिका").output, "परिचारिका");
+    assert_eq!(derive("अनूक्रमणिका").output, "अनुक्रमणिका");
 }
 
 #[test]

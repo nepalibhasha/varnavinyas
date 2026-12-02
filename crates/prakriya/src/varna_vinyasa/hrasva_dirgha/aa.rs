@@ -215,7 +215,11 @@ pub fn rule_medial_derived_name_hrasva(input: &str) -> Option<Prakriya> {
         return None;
     }
 
+    let suffix_hit_output = rule_medial_suffix_hrasva(input).map(|p| p.output);
     for output in hrasva_helpers::medial_dirgha_to_hrasva_candidates(input) {
+        if suffix_hit_output.as_deref() == Some(output.as_str()) {
+            continue;
+        }
         if !lex.contains(&output) || !hrasva_helpers::is_medial_derived_name(&output) {
             continue;
         }
@@ -240,7 +244,11 @@ pub fn rule_medial_underived_name_hrasva(input: &str) -> Option<Prakriya> {
         return None;
     }
 
+    let suffix_hit_output = rule_medial_suffix_hrasva(input).map(|p| p.output);
     for output in hrasva_helpers::medial_dirgha_to_hrasva_candidates(input) {
+        if suffix_hit_output.as_deref() == Some(output.as_str()) {
+            continue;
+        }
         if !lex.contains(&output) || !hrasva_helpers::is_medial_underived_name(&output) {
             continue;
         }
