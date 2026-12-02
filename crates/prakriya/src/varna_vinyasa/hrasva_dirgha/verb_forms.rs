@@ -34,6 +34,10 @@ fn has_active_infinitive(stem: &str) -> bool {
         .any(|candidate| is_infinitive(candidate))
 }
 
+fn has_active_or_negated_infinitive(stem: &str) -> bool {
+    has_active_infinitive(stem) || stem.strip_prefix('न').is_some_and(has_active_infinitive)
+}
+
 fn has_supported_verb_form(word: &str) -> bool {
     if is_infinitive(word) {
         return true;
@@ -78,10 +82,9 @@ fn has_supported_verb_form(word: &str) -> bool {
     ];
     VERB_ENDINGS.iter().any(|ending| {
         word.strip_suffix(ending).is_some_and(|stem| {
-            let positive_stem = stem.strip_prefix('न').unwrap_or(stem);
-            has_active_infinitive(positive_stem)
-                || (positive_stem == "भ" && is_infinitive("हुनु"))
-                || (positive_stem == "ग" && is_infinitive("जानु"))
+            has_active_or_negated_infinitive(stem)
+                || (matches!(stem, "भ" | "नभ") && is_infinitive("हुनु"))
+                || (matches!(stem, "ग" | "नग") && is_infinitive("जानु"))
         })
     })
 }
@@ -139,9 +142,8 @@ pub fn rule_verb_hrasva(input: &str) -> Option<Prakriya> {
     for (wrong, right) in [("ून्", "ुन्"), ("ऊन्", "उन्"), ("ऊँछ", "उँछ"), ("ीस्", "िस्")]
     {
         if let Some(stem) = input.strip_suffix(wrong) {
-            let positive_stem = stem.strip_prefix('न').unwrap_or(stem);
-            let supported = has_active_infinitive(positive_stem)
-                || (positive_stem == "हो" && is_infinitive("हुनु"));
+            let supported = has_active_or_negated_infinitive(stem)
+                || (matches!(stem, "हो" | "नहो") && is_infinitive("हुनु"));
             if supported {
                 let output = format!("{stem}{right}");
                 return correction(
@@ -155,16 +157,8 @@ pub fn rule_verb_hrasva(input: &str) -> Option<Prakriya> {
     }
     // Bare पढ्नू/जानू are valid imperatives under the school grammar (म).
     // A joined obligation/modal participle uses the infinitive नु, not imperative नू.
-    for aux in [
-        "पर्ने",
-        "पर्छ",
-        "पर्\u{200d}यो",
-        "परेको",
-        "होस्",
-        "हुन्छ",
-        "भयो",
-        "भएको",
-    ] {
+    for aux in ["पर्ने", "पर्छ", "पर्यो", "परेको", "होस्", "हुन्छ", "भयो", "भएको"]
+    {
         if let Some(infinitive) = input.strip_suffix(aux) {
             if let Some(stem) = infinitive.strip_suffix("नू") {
                 let canonical = format!("{stem}नु");

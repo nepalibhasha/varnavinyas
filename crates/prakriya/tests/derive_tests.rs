@@ -2102,3 +2102,37 @@ fn prefixed_tatsam_dirgha_yain_hrasva_and_attached_dekhi_vibhakti() {
         );
     }
 }
+
+#[test]
+fn verb_rules_preserve_n_initial_roots_and_normalized_paryo_auxiliaries() {
+    for (wrong, expected, code) in [
+        ("नाच्छू", "नाच्छु", "3(क)(इ)-8"),
+        ("ननाच्छू", "ननाच्छु", "3(क)(इ)-8"),
+        ("नाचून्", "नाचुन्", "3(क)(आ)-7"),
+        ("ननाचून्", "ननाचुन्", "3(क)(आ)-7"),
+        ("निस्कून्", "निस्कुन्", "3(क)(आ)-7"),
+        ("नीभ्छ", "निभ्छ", "3(क)(अ)-9"),
+        ("गर्नूपर्यो", "गर्नुपर्यो", "3(क)(इ)-8"),
+        ("गर्नूपर्\u{200d}यो", "गर्नुपर्यो", "3(क)(इ)-8"),
+        ("पढ्नूपर्यो", "पढ्नुपर्यो", "3(क)(इ)-8"),
+        ("पढ्नूपर्\u{200d}यो", "पढ्नुपर्यो", "3(क)(इ)-8"),
+    ] {
+        let p = derive(wrong);
+        assert_eq!(p.output, expected, "{wrong}");
+        assert!(
+            has_varna_niyam_code(&p, code),
+            "Expected {code} citation for {wrong}, got: {:?}",
+            p.steps
+        );
+    }
+
+    for clean in ["नाच्छु", "नाचुन्", "गर्नुपर्यो", "गर्नुपर्\u{200d}यो", "पढ्नुपर्यो"]
+    {
+        let p = derive(clean);
+        assert!(
+            p.is_correct,
+            "{clean} must remain clean, got: {:?}",
+            p.steps
+        );
+    }
+}
