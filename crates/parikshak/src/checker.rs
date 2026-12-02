@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::DiagnosticKind;
 use varnavinyas_prakriya::Rule;
-use varnavinyas_shabda::{best_analysis, has_supported_analysis};
+use varnavinyas_shabda::{analyze_affixes, best_analysis, has_supported_analysis};
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence};
 use crate::tokenizer::{
@@ -115,7 +115,13 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
 
     let lex = kosha();
     if lex.contains(word) || lex.lookup(word).is_some() {
-        return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
+        if let Some(diag) = check_word_impl(word) {
+            return Some((diag, DiagnosticPass::Word));
+        }
+        if lex.lookup(word).is_none() {
+            return check_inflected_rule_analyses(word, lex);
+        }
+        return None;
     }
 
     // A safe whole-word correction beats guessed suffix detachment. Do not
@@ -140,12 +146,16 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
             if should_prefer_whole_word_over_short_nipat_split(&analysis.stem, detached, lex) {
                 return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
             }
-            return check_word_impl(&analysis.stem).map(|diag| {
-                (
+            if let Some(diag) = check_word_impl(&analysis.stem) {
+                return Some((
                     reattach_detached_diagnostic(diag, word, detached),
                     DiagnosticPass::Word,
-                )
-            });
+                ));
+            }
+            if let Some(res) = check_inflected_rule_analyses(word, lex) {
+                return Some(res);
+            }
+            return None;
         }
     }
 
@@ -189,6 +199,47 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     }
 
     check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word))
+}
+
+fn check_inflected_rule_analyses(
+    word: &str,
+    lex: &varnavinyas_kosha::Kosha,
+) -> Option<(Diagnostic, DiagnosticPass)> {
+    for analysis in analyze_affixes(word) {
+        if analysis.suffixes.is_empty()
+            || varnavinyas_akshar::split_aksharas(&analysis.stem).len() < 2
+        {
+            continue;
+        }
+        let Some(detached) = word.strip_prefix(&analysis.stem) else {
+            continue;
+        };
+        if detached.is_empty()
+            || should_prefer_whole_word_over_short_nipat_split(&analysis.stem, detached, lex)
+        {
+            continue;
+        }
+        let Some(diag) = check_word_rules(&analysis.stem) else {
+            continue;
+        };
+        if matches!(diag.kind, DiagnosticKind::Ambiguous)
+            || diag.category == DiagnosticCategory::Halanta
+        {
+            continue;
+        }
+        let candidate = format!("{}{}", diag.correction, detached);
+        if !(lex.contains(&candidate)
+            || lex.lookup(&candidate).is_some()
+            || has_supported_analysis(&candidate))
+        {
+            continue;
+        }
+        return Some((
+            reattach_detached_diagnostic(diag, word, detached),
+            DiagnosticPass::Word,
+        ));
+    }
+    None
 }
 
 fn reattach_detached_diagnostic(mut diag: Diagnostic, word: &str, detached: &str) -> Diagnostic {

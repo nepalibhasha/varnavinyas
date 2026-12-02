@@ -2306,3 +2306,38 @@ fn migrated_pattern_rule_stems_preserve_inflected_diagnostics() {
         );
     }
 }
+
+#[test]
+fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() {
+    for (incorrect, expected) in [
+        ("मिठाईको", "मिठाइको"),
+        ("मिठाईमा", "मिठाइमा"),
+        ("मङ्गलवारमा", "मङ्गलबारमा"),
+        ("धीमाको", "धिमाको"),
+        ("धीमामा", "धिमामा"),
+        ("सखरखण्डको", "सखरखन्डको"),
+    ] {
+        let diag = check_word(incorrect)
+            .unwrap_or_else(|| panic!("Expected inflected diagnostic for {incorrect}"));
+        assert_eq!(diag.correction, expected, "{incorrect}");
+        assert!(
+            matches!(diag.kind, DiagnosticKind::Error),
+            "Expected Error diagnostic for {incorrect}, got: {diag:?}"
+        );
+    }
+
+    for clean in [
+        "मिठाइको",
+        "मङ्गलबारमा",
+        "धिमाको",
+        "सखरखन्डको",
+        "राति उड्ने जन्तु।",
+        "दिनभरि काम गर्यो।",
+    ] {
+        let diags = check_text(clean);
+        assert!(
+            diags.is_empty(),
+            "Expected no diagnostics for {clean:?}, got: {diags:?}"
+        );
+    }
+}
