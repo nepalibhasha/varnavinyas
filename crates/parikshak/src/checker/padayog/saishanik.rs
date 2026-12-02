@@ -565,9 +565,7 @@ pub(super) fn add_generalized_saishanik_title_name_split(
                 continue;
             };
             if left.ends_with('्')
-                || !lex
-                    .lookup(left)
-                    .is_some_and(|e| !e.pos.starts_with("उपसर्ग"))
+                || lex.lookup(left).is_none_or(|e| e.pos.starts_with("उपसर्ग"))
                 || !candidate_is_supported(right)
             {
                 continue;
