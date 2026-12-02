@@ -141,8 +141,12 @@ pub(super) fn add_generalized_saishanik_namik_kriya_split(
     blocked_spans: &mut HashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    let lex = varnavinyas_kosha::kosha();
     for (token, start, end) in token_segments(text, tokens) {
         if !is_devanagari_word(token) || is_numeric_segment(token) {
+            continue;
+        }
+        if lex.lookup(token).is_some_and(|e| e.pos.contains("क्रिया")) {
             continue;
         }
 
@@ -150,7 +154,7 @@ pub(super) fn add_generalized_saishanik_namik_kriya_split(
             let Some(left) = token.strip_suffix(suffix) else {
                 continue;
             };
-            if left.is_empty() {
+            if left.chars().count() < 2 || left.ends_with('्') {
                 continue;
             }
 
@@ -544,8 +548,15 @@ pub(super) fn add_generalized_saishanik_title_name_split(
     blocked_spans: &mut HashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    let lex = varnavinyas_kosha::kosha();
     for (token, start, end) in token_segments(text, tokens) {
         if !is_devanagari_word(token) || is_numeric_segment(token) {
+            continue;
+        }
+        if lex
+            .lookup(token)
+            .is_some_and(|e| !varnavinyas_kosha::part_of_speech::is_noun(e.pos))
+        {
             continue;
         }
 
@@ -553,7 +564,12 @@ pub(super) fn add_generalized_saishanik_title_name_split(
             let Some((left, right)) = split_compound_suffix(token, suffix) else {
                 continue;
             };
-            if !candidate_is_authoritative_headword(left) || !candidate_is_supported(right) {
+            if left.ends_with('्')
+                || !lex
+                    .lookup(left)
+                    .is_some_and(|e| !e.pos.starts_with("उपसर्ग"))
+                || !candidate_is_supported(right)
+            {
                 continue;
             }
 

@@ -354,3 +354,38 @@ fn jana_split_does_not_shift_pass_tags_for_later_overlap_arbitration() {
         "Expected single arbitrated diagnostic for ऊनि, got: {diags:?}"
     );
 }
+
+#[test]
+fn lexical_verbs_adjectives_two_word_compounds_and_headword_particles_stay_unsplit() {
+    for protected in [
+        "छपाउनु",
+        "चपाउनु",
+        "तड्पाउनु",
+        "उत्ताल",
+        "प्रज्ञाप्रतिष्ठान",
+        "धुकधुक्या",
+    ] {
+        let diags = check_text(protected);
+        assert!(
+            diags.is_empty(),
+            "Expected no split or error for attested lexical form {protected:?}, got: {diags:?}"
+        );
+    }
+
+    for (incorrect, correction, fragment) in [
+        ("कामगर्नु", "काम गर्नु", "पदवियोग (घ)"),
+        ("दुःखपाउनु", "दुःख पाउनु", "पदवियोग (घ)"),
+        ("फेवाताल", "फेवा ताल", "पदवियोग"),
+        ("नेपालप्रज्ञाप्रतिष्ठान", "नेपाल प्रज्ञा-प्रतिष्ठान", "पदवियोग (ट)"),
+        ("आउँछखै?", "आउँछ खै", "पदवियोग (च)"),
+        ("गयोक्या?", "गयो क्या", "पदवियोग (च)"),
+    ] {
+        let diags = check_text(incorrect);
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.correction == correction && d.explanation.contains(fragment)),
+            "Expected positive control {incorrect} -> {correction}, got: {diags:?}"
+        );
+    }
+}

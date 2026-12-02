@@ -163,7 +163,12 @@ pub(super) fn segment_multiword_samasa(token: &str, max_parts: usize) -> Option<
 
         for idx in split_points {
             let part = &token[start..idx];
-            if part.chars().count() < 2 {
+            if part.chars().count() < 2
+                || varnavinyas_akshar::split_aksharas(part).len() < 2
+                || kosha()
+                    .lookup(part)
+                    .is_some_and(|e| e.pos.starts_with("उपसर्ग"))
+            {
                 continue;
             }
             if !candidate_is_supported(part) && !candidate_is_name_like(part) {
@@ -179,6 +184,10 @@ pub(super) fn segment_multiword_samasa(token: &str, max_parts: usize) -> Option<
 
         let tail = &token[start..];
         if tail.chars().count() >= 2
+            && varnavinyas_akshar::split_aksharas(tail).len() >= 2
+            && !kosha()
+                .lookup(tail)
+                .is_some_and(|e| e.pos.starts_with("उपसर्ग"))
             && (candidate_is_supported(tail) || candidate_is_name_like(tail))
             && MULTIWORD_SAMASA_FINAL_TOKENS.contains(&tail)
         {

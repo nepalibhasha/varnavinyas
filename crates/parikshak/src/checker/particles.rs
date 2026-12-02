@@ -172,6 +172,10 @@ fn add_sentence_bound_nipat_split(
     blocked_spans: &mut HashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> bool {
+    if candidate_is_lexically_attested(token) {
+        return false;
+    }
+
     for &suffix in SENTENCE_BOUND_NIPAT_SPLIT_TOKENS {
         let Some(left) = token.strip_suffix(suffix) else {
             continue;
