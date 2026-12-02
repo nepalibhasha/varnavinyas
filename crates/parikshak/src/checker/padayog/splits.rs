@@ -224,8 +224,11 @@ fn add_generalized_padabiyog_vibhakti_split(
             }
         } else if let Some(prefix) = seg.strip_suffix("कामा") {
             // Require a supported host for the first case ending; the का
-            // in ढोका or the participle भएका is not a second विभक्ति.
-            if candidate_is_authoritative_headword(prefix) {
+            // in ढोका/मौका/इलाका or the participle भएका is not a second विभक्ति.
+            let host_with_ka = seg.strip_suffix("मा").unwrap_or("");
+            if candidate_is_authoritative_headword(host_with_ka) {
+                None
+            } else if candidate_is_authoritative_headword(prefix) {
                 Some(format!("{prefix}का मा"))
             } else {
                 None

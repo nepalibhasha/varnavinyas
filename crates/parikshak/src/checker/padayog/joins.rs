@@ -93,6 +93,21 @@ pub(super) fn add_generalized_padayog_subrule_11_sarah_join(
     }
 }
 
+fn is_double_vibhakti_join(left: &str, right: &str) -> bool {
+    right == "मा"
+        && (has_outer_case_marker(left)
+            || matches!(
+                left,
+                "मेरा"
+                    | "तेरा"
+                    | "हाम्रा"
+                    | "तिम्रा"
+                    | "उसका"
+                    | "उनका"
+                    | "तपाईँका"
+            ))
+}
+
 fn add_generalized_padayog_layered_join(
     text: &str,
     tokens: &[AnalyzedToken],
@@ -114,6 +129,9 @@ fn add_generalized_padayog_layered_join(
             continue;
         }
         let correction = if VIBHAKTI_TOKENS.contains(&right) {
+            if is_double_vibhakti_join(left, right) {
+                continue;
+            }
             let Some(correction) = normalize_joined_word(&format!("{left}{right}")) else {
                 continue;
             };
@@ -257,7 +275,7 @@ fn add_generalized_padayog_vibhakti_join(
         if is_numeric_segment(left) {
             continue;
         }
-        if !VIBHAKTI_TOKENS.contains(&right) {
+        if !VIBHAKTI_TOKENS.contains(&right) || is_double_vibhakti_join(left, right) {
             continue;
         }
 

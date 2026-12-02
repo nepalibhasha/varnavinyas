@@ -389,3 +389,39 @@ fn lexical_verbs_adjectives_two_word_compounds_and_headword_particles_stay_unspl
         );
     }
 }
+
+#[test]
+fn double_case_kama_nouns_and_double_vibhakti_splits_do_not_loop() {
+    for clean in [
+        "मौकामा",
+        "इलाकामा",
+        "भाकामा",
+        "तालिकामा",
+        "नौकामा",
+        "नाकामा",
+        "ढोकामा",
+        "मेरा मा",
+    ] {
+        let diags = check_text(clean);
+        assert!(
+            diags.is_empty(),
+            "Expected no diagnostic for {clean:?}, got: {diags:?}"
+        );
+    }
+
+    let double_case = check_text("रामकामा");
+    assert_eq!(double_case.len(), 1, "got: {double_case:?}");
+    assert_eq!(double_case[0].correction, "रामका मा");
+    assert!(
+        check_text(&double_case[0].correction).is_empty(),
+        "Re-checking रामका मा must not loop back into रामकामा"
+    );
+
+    let noun_join = check_text("मौका मा");
+    assert_eq!(noun_join.len(), 1, "got: {noun_join:?}");
+    assert_eq!(noun_join[0].correction, "मौकामा");
+    assert!(
+        check_text(&noun_join[0].correction).is_empty(),
+        "Re-checking मौकामा must stay clean without splitting into मौका मा"
+    );
+}
