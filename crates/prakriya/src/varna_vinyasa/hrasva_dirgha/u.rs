@@ -107,6 +107,15 @@ pub fn rule_su_prefix_preserves_dirgha(input: &str) -> Option<Prakriya> {
     if !lex.contains(&output) || !lex.contains(&base) {
         return None;
     }
+    if lex.lookup(&output).is_none()
+        || !matches!(classify(&output), Origin::Tatsam)
+        || !matches!(classify(&base), Origin::Tatsam)
+        || lex
+            .lookup(&base)
+            .is_none_or(|entry| entry.pos.starts_with("उपसर्ग"))
+    {
+        return None;
+    }
 
     Some(Prakriya::corrected(
         input,

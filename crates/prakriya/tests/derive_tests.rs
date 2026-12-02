@@ -2159,3 +2159,27 @@ fn attested_non_adjective_headwords_are_not_overwritten_by_adjective_dirgha() {
         );
     }
 }
+
+#[test]
+fn su_prefix_dirgha_requires_tatsam_headwords_and_non_prefix_bases() {
+    for (wrong, expected) in [("सुक्ति", "सूक्ति"), ("सुक्त", "सूक्त")]
+    {
+        let p = derive(wrong);
+        assert_eq!(p.output, expected, "{wrong}");
+        assert!(
+            has_varna_niyam_code(&p, "3(क)(ई)-2"),
+            "Expected 3(क)(ई)-2 citation for {wrong}, got: {:?}",
+            p.steps
+        );
+    }
+
+    for clean in ["सुरो", "सुखा", "सुर", "सुप", "सुल", "सुली"]
+    {
+        let p = derive(clean);
+        assert!(
+            p.is_correct,
+            "{clean} must remain clean rather than matching सु+उ -> सू, got: {:?}",
+            p.steps
+        );
+    }
+}

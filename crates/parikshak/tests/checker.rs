@@ -2318,6 +2318,7 @@ fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() 
         ("धीमाको", "धिमाको"),
         ("धीमामा", "धिमामा"),
         ("सखरखण्डको", "सखरखन्डको"),
+        ("सूरोबाट", "सुरोबाट"),
     ] {
         let diag = check_word(incorrect)
             .unwrap_or_else(|| panic!("Expected inflected diagnostic for {incorrect}"));
@@ -2355,6 +2356,8 @@ fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() 
         "सखरखन्डको",
         "संसदमा",
         "सीमासम्म",
+        "सुरो",
+        "सुरोबाट",
         "राति उड्ने जन्तु।",
         "दिनभरि काम गर्यो।",
     ] {
