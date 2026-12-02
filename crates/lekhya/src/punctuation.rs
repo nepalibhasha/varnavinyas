@@ -281,17 +281,34 @@ fn is_likely_abbreviation(text: &str, pos: usize) -> bool {
 }
 
 fn is_numbered_list_marker_period(text: &str, period_pos: usize) -> bool {
-    let prefix = &text[..period_pos];
-    let line_start = prefix.rfind('\n').map_or(0, |idx| idx + 1);
-    let line_prefix = &text[line_start..period_pos];
-    let marker = line_prefix.trim_start();
+    if !text[period_pos + 1..]
+        .chars()
+        .next()
+        .is_some_and(char::is_whitespace)
+    {
+        return false;
+    }
 
-    !marker.is_empty()
-        && marker.chars().all(is_number_char)
-        && text[period_pos + 1..]
-            .chars()
-            .next()
-            .is_some_and(char::is_whitespace)
+    let prefix = &text[..period_pos];
+    let token_start = prefix.rfind(char::is_whitespace).map_or(0, |idx| {
+        let ws = prefix[idx..].chars().next().map_or(1, char::len_utf8);
+        idx + ws
+    });
+    let marker = &prefix[token_start..];
+    if marker.is_empty() || !marker.chars().all(is_number_char) {
+        return false;
+    }
+
+    let line_start = prefix.rfind('\n').map_or(0, |idx| idx + 1);
+    if token_start <= line_start || prefix[line_start..token_start].trim().is_empty() {
+        return true;
+    }
+
+    prefix[..token_start]
+        .trim_end()
+        .chars()
+        .last()
+        .is_some_and(|c| matches!(c, '।' | '?' | '!' | ';' | ':' | '—' | '–' | ')'))
 }
 
 fn is_number_char(c: char) -> bool {
