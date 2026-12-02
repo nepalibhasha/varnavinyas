@@ -2283,3 +2283,26 @@ fn sentence_context_does_not_overcorrect_nominal_hos_usage() {
         "Nominal होस usage should remain untouched, got: {diags:?}"
     );
 }
+
+#[test]
+fn migrated_pattern_rule_stems_preserve_inflected_diagnostics() {
+    for (incorrect, expected) in [
+        ("दैनीकीको", "दैनिकीको"),
+        ("दैनीकीमा", "दैनिकीमा"),
+        ("दैनीकीहरूमा", "दैनिकीहरूमा"),
+        ("अनुभूतीको", "अनुभूतिको"),
+        ("खुर्सानिको", "खुर्सानीको"),
+        ("पहाडिमा", "पहाडीमा"),
+        ("सँवादले", "संवादले"),
+        ("एथार्थमा", "यथार्थमा"),
+        ("लछ्यको", "लक्ष्यको"),
+    ] {
+        let diag = check_word(incorrect)
+            .unwrap_or_else(|| panic!("Expected inflected diagnostic for {incorrect}"));
+        assert_eq!(diag.correction, expected, "{incorrect}");
+        assert!(
+            matches!(diag.kind, DiagnosticKind::Error),
+            "Expected Error diagnostic for {incorrect}, got: {diag:?}"
+        );
+    }
+}

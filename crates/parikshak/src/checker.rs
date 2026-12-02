@@ -7,7 +7,7 @@ use varnavinyas_shabda::{best_analysis, has_supported_analysis};
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence};
 use crate::tokenizer::{
-    best_detachment_candidate, best_supported_detachment,
+    best_supported_detachment, detachment_candidates,
     should_prefer_whole_word_over_short_nipat_split, tokenize_analyzed,
 };
 
@@ -161,22 +161,31 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         }
     }
 
-    if let Some((stem, detached)) = best_detachment_candidate(word, lex) {
+    let mut ambiguous_fallback = None;
+    for (stem, detached) in detachment_candidates(word, lex) {
         if should_prefer_whole_word_over_short_nipat_split(&stem, &detached, lex) {
             return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
         }
-        if let Some(diag) = check_word_impl(&stem) {
-            let candidate = format!("{}{}", diag.correction, detached);
-            if lex.contains(&candidate)
-                || lex.lookup(&candidate).is_some()
-                || has_supported_analysis(&candidate)
-            {
-                return Some((
-                    reattach_detached_diagnostic(diag, word, &detached),
-                    DiagnosticPass::Word,
-                ));
-            }
+        let Some(diag) = check_word_impl(&stem) else {
+            continue;
+        };
+        let candidate = format!("{}{}", diag.correction, detached);
+        if !(lex.contains(&candidate)
+            || lex.lookup(&candidate).is_some()
+            || has_supported_analysis(&candidate))
+        {
+            continue;
         }
+        let reattached = reattach_detached_diagnostic(diag, word, &detached);
+        if !matches!(reattached.kind, DiagnosticKind::Ambiguous) {
+            return Some((reattached, DiagnosticPass::Word));
+        }
+        if ambiguous_fallback.is_none() {
+            ambiguous_fallback = Some((reattached, DiagnosticPass::Word));
+        }
+    }
+    if let Some(fallback) = ambiguous_fallback {
+        return Some(fallback);
     }
 
     check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word))

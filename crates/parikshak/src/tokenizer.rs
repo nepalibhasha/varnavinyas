@@ -166,18 +166,15 @@ fn collect_detachments(
     current: &str,
     detached: &mut Vec<&'static str>,
     group_index: usize,
-    best: &mut Option<(String, String)>,
+    candidates: &mut Vec<(String, String)>,
     lex: &Kosha,
     require_supported_stem: bool,
 ) {
     if !detached.is_empty() && (!require_supported_stem || is_supported_stem(current, lex)) {
         let suffix = detached.iter().rev().copied().collect::<String>();
         let candidate = (current.to_string(), suffix);
-        let replace = best
-            .as_ref()
-            .is_none_or(|(_, best_suffix)| candidate.1.len() > best_suffix.len());
-        if replace {
-            *best = Some(candidate);
+        if !candidates.contains(&candidate) {
+            candidates.push(candidate);
         }
     }
 
@@ -198,7 +195,7 @@ fn collect_detachments(
                 rest,
                 detached,
                 next_group,
-                best,
+                candidates,
                 lex,
                 require_supported_stem,
             );
@@ -206,7 +203,7 @@ fn collect_detachments(
                 rest,
                 detached,
                 group_index + 1,
-                best,
+                candidates,
                 lex,
                 require_supported_stem,
             );
@@ -218,22 +215,26 @@ fn collect_detachments(
         current,
         detached,
         group_index + 1,
-        best,
+        candidates,
         lex,
         require_supported_stem,
     );
 }
 
 pub(crate) fn best_supported_detachment(word: &str, lex: &Kosha) -> Option<(String, String)> {
-    let mut best = None;
-    collect_detachments(word, &mut Vec::new(), 0, &mut best, lex, true);
-    best
+    let mut candidates = Vec::new();
+    collect_detachments(word, &mut Vec::new(), 0, &mut candidates, lex, true);
+    candidates
+        .into_iter()
+        .max_by_key(|(_, suffix)| suffix.len())
 }
 
-pub(crate) fn best_detachment_candidate(word: &str, lex: &Kosha) -> Option<(String, String)> {
-    let mut best = None;
-    collect_detachments(word, &mut Vec::new(), 0, &mut best, lex, false);
-    best
+pub(crate) fn detachment_candidates(word: &str, lex: &Kosha) -> Vec<(String, String)> {
+    let mut candidates = Vec::new();
+    collect_detachments(word, &mut Vec::new(), 0, &mut candidates, lex, false);
+    candidates.retain(|(stem, suffix)| stem.len() + suffix.len() == word.len());
+    candidates.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then_with(|| a.1.cmp(&b.1)));
+    candidates
 }
 
 /// Vocative case markers. Only active behind `vocative-tokenization` feature.
