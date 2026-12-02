@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::DiagnosticKind;
 use varnavinyas_prakriya::Rule;
-use varnavinyas_shabda::{analyze_affixes, best_analysis, has_supported_analysis};
+use varnavinyas_shabda::{analyze_affixes, has_supported_analysis};
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence};
 use crate::tokenizer::{
@@ -140,7 +140,7 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         return check_word_rules(word).map(|diag| (diag, DiagnosticPass::Word));
     }
 
-    if let Some(analysis) = best_analysis(word) {
+    if let Some(analysis) = preferred_inflection_analysis(word, lex) {
         if !analysis.suffixes.is_empty() {
             let detached = word.strip_prefix(&analysis.stem).unwrap_or_default();
             if should_prefer_whole_word_over_short_nipat_split(&analysis.stem, detached, lex) {
@@ -201,11 +201,46 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word))
 }
 
+fn preferred_inflection_analysis(
+    word: &str,
+    lex: &varnavinyas_kosha::Kosha,
+) -> Option<varnavinyas_shabda::AffixAnalysis> {
+    let analyses = analyze_affixes(word);
+    if analyses.first().is_none_or(|a| a.suffixes.is_empty()) {
+        return analyses.into_iter().next();
+    }
+    if let Some(best_headword) = analyses
+        .iter()
+        .filter(|a| {
+            !a.suffixes.is_empty()
+                && word.strip_prefix(&a.stem).is_some_and(|d| !d.is_empty())
+                && lex.lookup(&a.stem).is_some()
+        })
+        .max_by(|a, b| {
+            a.stem
+                .len()
+                .cmp(&b.stem.len())
+                .then_with(|| a.score.cmp(&b.score))
+        })
+    {
+        return Some(best_headword.clone());
+    }
+    analyses.into_iter().next()
+}
+
 fn check_inflected_rule_analyses(
     word: &str,
     lex: &varnavinyas_kosha::Kosha,
 ) -> Option<(Diagnostic, DiagnosticPass)> {
-    for analysis in analyze_affixes(word) {
+    let mut analyses = analyze_affixes(word);
+    analyses.sort_by(|a, b| {
+        b.stem
+            .len()
+            .cmp(&a.stem.len())
+            .then_with(|| b.score.cmp(&a.score))
+    });
+
+    for analysis in analyses {
         if analysis.suffixes.is_empty()
             || varnavinyas_akshar::split_aksharas(&analysis.stem).len() < 2
         {
@@ -219,25 +254,30 @@ fn check_inflected_rule_analyses(
         {
             continue;
         }
-        let Some(diag) = check_word_rules(&analysis.stem) else {
-            continue;
-        };
-        if matches!(diag.kind, DiagnosticKind::Ambiguous)
-            || diag.category == DiagnosticCategory::Halanta
-        {
+        let is_headword = lex.lookup(&analysis.stem).is_some();
+        let is_known_word = lex.contains(&analysis.stem);
+        if !is_headword && !is_known_word {
             continue;
         }
-        let candidate = format!("{}{}", diag.correction, detached);
-        if !(lex.contains(&candidate)
-            || lex.lookup(&candidate).is_some()
-            || has_supported_analysis(&candidate))
-        {
-            continue;
+        if let Some(diag) = check_word_rules(&analysis.stem) {
+            if !matches!(diag.kind, DiagnosticKind::Ambiguous)
+                && diag.category != DiagnosticCategory::Halanta
+            {
+                let candidate = format!("{}{}", diag.correction, detached);
+                if lex.contains(&candidate)
+                    || lex.lookup(&candidate).is_some()
+                    || has_supported_analysis(&candidate)
+                {
+                    return Some((
+                        reattach_detached_diagnostic(diag, word, detached),
+                        DiagnosticPass::Word,
+                    ));
+                }
+            }
         }
-        return Some((
-            reattach_detached_diagnostic(diag, word, detached),
-            DiagnosticPass::Word,
-        ));
+        if is_headword {
+            return None;
+        }
     }
     None
 }

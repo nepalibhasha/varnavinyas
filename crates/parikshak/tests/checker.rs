@@ -2310,6 +2310,7 @@ fn migrated_pattern_rule_stems_preserve_inflected_diagnostics() {
 #[test]
 fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() {
     for (incorrect, expected) in [
+        ("पुस्तीकामा", "पुस्तिकामा"),
         ("मिठाईको", "मिठाइको"),
         ("मिठाईमा", "मिठाइमा"),
         ("मङ्गलवारमा", "मङ्गलबारमा"),
@@ -2324,13 +2325,33 @@ fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() 
             matches!(diag.kind, DiagnosticKind::Error),
             "Expected Error diagnostic for {incorrect}, got: {diag:?}"
         );
+        assert!(
+            check_word(&diag.correction).is_none(),
+            "Correction for {incorrect} -> {} should be idempotent, got: {:?}",
+            diag.correction,
+            check_word(&diag.correction)
+        );
     }
 
+    let multi_inflected = check_word("मिठाईहरूको")
+        .unwrap_or_else(|| panic!("Expected inflected diagnostic for मिठाईहरूको"));
+    assert_eq!(multi_inflected.correction, "मिठाइहरूको");
+
     for clean in [
+        "तरिकाले",
+        "पत्रिकामा",
+        "पुस्तिकामा",
+        "पुस्तिकाको",
+        "पुस्तिकाबाट",
+        "बालिकामा",
+        "भूमिकामा",
         "मिठाइको",
+        "मिठाइहरूको",
         "मङ्गलबारमा",
         "धिमाको",
         "सखरखन्डको",
+        "संसदमा",
+        "सीमासम्म",
         "राति उड्ने जन्तु।",
         "दिनभरि काम गर्यो।",
     ] {
