@@ -446,3 +446,54 @@ fn conjunctions_and_function_words_do_not_host_namayogi_or_vibhakti_joins() {
         assert_has_rewrite(incorrect, incorrect, correction, "पदयोग-४");
     }
 }
+
+#[test]
+fn title_name_splits_respect_reviewed_inventory_and_protect_lexical_compound_headwords() {
+    for protected in [
+        "करताल",
+        "करतालको",
+        "हरिताल",
+        "हरितालमा",
+        "जनजाति",
+        "जनजातिको",
+        "गुणधर्म",
+        "गुणधर्मले",
+        "गृहजिल्ला",
+        "गृहजिल्लामा",
+        "उपनदी",
+        "कुलधर्म",
+        "अस्पताल",
+    ] {
+        let diags = check_text(protected);
+        assert!(
+            diags.is_empty(),
+            "Attested lexical compound noun {protected:?} must not split, got: {diags:?}"
+        );
+    }
+
+    for (incorrect, correction) in [
+        ("फेवाताल", "फेवा ताल"),
+        ("फेवातालमा", "फेवा तालमा"),
+        ("राराताल", "रारा ताल"),
+        ("बुद्धधर्म", "बुद्ध धर्म"),
+        ("मुगुजिल्ला", "मुगु जिल्ला"),
+        ("कास्कीजिल्ला", "कास्की जिल्ला"),
+        ("कोसीनदी", "कोसी नदी"),
+        ("गुरुङजाति", "गुरुङ जाति"),
+        ("नारीसमाज", "नारी समाज"),
+        ("शिक्षकवर्ग", "शिक्षक वर्ग"),
+        ("माघमहिना", "माघ महिना"),
+        ("ललितपुरजिल्ला", "ललितपुर जिल्ला"),
+        ("कर्णालीनदी", "कर्णाली नदी"),
+    ] {
+        let diags = check_text(incorrect);
+        let diag = diags
+            .iter()
+            .find(|d| d.incorrect == incorrect && d.correction == correction)
+            .unwrap_or_else(|| panic!("Expected {incorrect} -> {correction}, got: {diags:?}"));
+        assert!(
+            diag.explanation.contains("पदवियोग (ञ)") || diag.explanation.contains("पदवियोग-१२"),
+            "Expected title-name split explanation for {incorrect}, got: {diag:?}"
+        );
+    }
+}

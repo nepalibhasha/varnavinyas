@@ -542,6 +542,42 @@ pub(super) fn add_generalized_saishanik_institutional_split(
     }
 }
 
+fn push_title_name_split(
+    text: &str,
+    token: &str,
+    span: (usize, usize),
+    left: &str,
+    right: &str,
+    blocked_spans: &mut HashSet<(usize, usize)>,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> bool {
+    let correction = format!("{left} {right}");
+    if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
+        return false;
+    }
+    if !is_word_boundary(text, span.0, span.1) {
+        return false;
+    }
+    if correction == token || has_same_rewrite(diagnostics, span, &correction) {
+        return false;
+    }
+
+    diagnostics.push(Diagnostic {
+        evidence: crate::DiagnosticEvidence::CuratedInventory,
+        span,
+        incorrect: token.to_string(),
+        correction,
+        rule: Rule::VarnaVinyasNiyam("3(घ)"),
+        explanation: "शैक्षणिक व्याकरण पदवियोग (ञ): व्यक्ति, जाति, स्थान आदिको शीर्ष नाम जनाउने पद अलग डिकामा लेखिन्छ ।".to_string(),
+        category: DiagnosticCategory::ShuddhaTable,
+        kind: DiagnosticKind::Error,
+        confidence: 0.88,
+        alternate_reasons: Vec::new(),
+    });
+    blocked_spans.insert(span);
+    true
+}
+
 pub(super) fn add_generalized_saishanik_title_name_split(
     text: &str,
     tokens: &[AnalyzedToken],
@@ -549,7 +585,7 @@ pub(super) fn add_generalized_saishanik_title_name_split(
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     let lex = varnavinyas_kosha::kosha();
-    for (token, start, end) in token_segments(text, tokens) {
+    'tokens: for (token, start, end) in token_segments(text, tokens) {
         if !is_devanagari_word(token) || is_numeric_segment(token) {
             continue;
         }
@@ -560,43 +596,44 @@ pub(super) fn add_generalized_saishanik_title_name_split(
             continue;
         }
 
+        let span = (start, end);
+        for pair in crate::checker::title_name_phrases::phrases() {
+            let Some((left, right)) = split_compound_suffix(token, pair.right) else {
+                continue;
+            };
+            if left == pair.left
+                && candidate_is_supported(right)
+                && push_title_name_split(text, token, span, left, right, blocked_spans, diagnostics)
+            {
+                continue 'tokens;
+            }
+        }
+
+        if lex.lookup(token).is_some() {
+            continue;
+        }
+
         for &suffix in TITLE_NAME_SPLIT_TOKENS {
             let Some((left, right)) = split_compound_suffix(token, suffix) else {
                 continue;
             };
+            let core = &token[..left.len() + suffix.len()];
+            if lex.lookup(core).is_some() {
+                continue;
+            }
             if left.ends_with('्')
-                || lex.lookup(left).is_none_or(|e| e.pos.starts_with("उपसर्ग"))
+                || varnavinyas_akshar::split_aksharas(left).len() < 2
+                || lex.lookup(left).is_none_or(|e| {
+                    e.pos.starts_with("उपसर्ग") || !varnavinyas_kosha::part_of_speech::is_noun(e.pos)
+                })
                 || !candidate_is_supported(right)
             {
                 continue;
             }
 
-            let correction = format!("{left} {right}");
-            let span = (start, end);
-            if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
-                continue;
+            if push_title_name_split(text, token, span, left, right, blocked_spans, diagnostics) {
+                break;
             }
-            if !is_word_boundary(text, span.0, span.1) {
-                continue;
-            }
-            if correction == token || has_same_rewrite(diagnostics, span, &correction) {
-                continue;
-            }
-
-            diagnostics.push(Diagnostic {
-                evidence: crate::DiagnosticEvidence::CuratedInventory,
-                span,
-                incorrect: token.to_string(),
-                correction,
-                rule: Rule::VarnaVinyasNiyam("3(घ)"),
-                explanation: "शैक्षणिक व्याकरण पदवियोग (ञ): व्यक्ति, जाति, स्थान आदिको शीर्ष नाम जनाउने पद अलग डिकामा लेखिन्छ ।".to_string(),
-                category: DiagnosticCategory::ShuddhaTable,
-                kind: DiagnosticKind::Error,
-                confidence: 0.88,
-                alternate_reasons: Vec::new(),
-            });
-            blocked_spans.insert(span);
-            break;
         }
     }
 }

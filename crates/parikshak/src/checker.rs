@@ -24,6 +24,7 @@ mod particles;
 mod punctuation;
 mod style_variants;
 mod tiryak;
+mod title_name_phrases;
 mod word_level;
 
 use arbitration::{DiagnosticPass, PassCollector};
