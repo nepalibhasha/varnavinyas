@@ -8,9 +8,10 @@ use crate::tokenizer::AnalyzedToken;
 use super::super::arbitration::overlaps_existing_span;
 use super::super::common::{is_devanagari_word, is_numeric_segment, is_word_boundary};
 use super::helpers::{
-    NAMAYOGI_TOKENS, PRATYAYA_TOKENS, VIBHAKTI_TOKENS, candidate_is_authoritative_headword,
-    candidate_is_name_like, has_outer_case_marker, has_same_rewrite, has_whitespace_gap,
-    left_supports_pratyaya_join, normalize_joined_word, starts_with_namayogi, token_segments,
+    NAMAYOGI_TOKENS, PRATYAYA_TOKENS, VIBHAKTI_TOKENS, candidate_can_host_namayogi,
+    candidate_is_conjunction, candidate_is_name_like, has_outer_case_marker, has_same_rewrite,
+    has_whitespace_gap, left_supports_pratyaya_join, normalize_joined_word, starts_with_namayogi,
+    token_segments,
 };
 
 pub(super) fn add_generalized_padayog_subrule_2_pratyaya_join(
@@ -129,7 +130,7 @@ fn add_generalized_padayog_layered_join(
             continue;
         }
         let correction = if VIBHAKTI_TOKENS.contains(&right) {
-            if is_double_vibhakti_join(left, right) {
+            if is_double_vibhakti_join(left, right) || candidate_is_conjunction(left) {
                 continue;
             }
             let Some(correction) = normalize_joined_word(&format!("{left}{right}")) else {
@@ -140,7 +141,7 @@ fn add_generalized_padayog_layered_join(
             if right.starts_with("सम्म") && has_outer_case_marker(left) {
                 continue;
             }
-            if !candidate_is_authoritative_headword(left) {
+            if !candidate_can_host_namayogi(left) {
                 continue;
             }
             let Some(correction) = normalize_joined_word(&format!("{left}{right}")) else {
@@ -211,7 +212,7 @@ fn add_generalized_padayog_layered_join(
         if !VIBHAKTI_TOKENS.contains(&right) {
             continue;
         }
-        if !candidate_is_authoritative_headword(left) {
+        if !candidate_can_host_namayogi(left) {
             continue;
         }
 
@@ -275,7 +276,10 @@ fn add_generalized_padayog_vibhakti_join(
         if is_numeric_segment(left) {
             continue;
         }
-        if !VIBHAKTI_TOKENS.contains(&right) || is_double_vibhakti_join(left, right) {
+        if !VIBHAKTI_TOKENS.contains(&right)
+            || is_double_vibhakti_join(left, right)
+            || candidate_is_conjunction(left)
+        {
             continue;
         }
 
@@ -425,7 +429,7 @@ fn add_generalized_padayog_namayogi_join(
         if right == "सम्म" && has_outer_case_marker(left) {
             continue;
         }
-        if !candidate_is_authoritative_headword(left) {
+        if !candidate_can_host_namayogi(left) {
             continue;
         }
 

@@ -425,3 +425,24 @@ fn double_case_kama_nouns_and_double_vibhakti_splits_do_not_loop() {
         "Re-checking मौकामा must stay clean without splitting into मौका मा"
     );
 }
+
+#[test]
+fn conjunctions_and_function_words_do_not_host_namayogi_or_vibhakti_joins() {
+    for clean in ["बाहिर र भित्रबाट", "घर वा बाहिरबाट", "ऊ आयो तर भित्र पस्यो।"]
+    {
+        let diags = check_text(clean);
+        assert!(
+            diags.is_empty(),
+            "Conjunction phrase {clean:?} must not trigger padayog join, got: {diags:?}"
+        );
+    }
+
+    for (incorrect, correction) in [
+        ("घर भित्र", "घरभित्र"),
+        ("कोठा भित्र बाट", "कोठाभित्रबाट"),
+        ("म सँग", "मसँग"),
+        ("आज्ञा अनुसार", "आज्ञाअनुसार"),
+    ] {
+        assert_has_rewrite(incorrect, incorrect, correction, "पदयोग-४");
+    }
+}

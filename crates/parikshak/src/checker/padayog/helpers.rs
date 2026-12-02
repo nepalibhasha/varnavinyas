@@ -1,5 +1,5 @@
 use varnavinyas_kosha::kosha;
-use varnavinyas_kosha::part_of_speech::is_noun;
+use varnavinyas_kosha::part_of_speech::{is_conjunction, is_noun};
 use varnavinyas_prakriya::DiagnosticKind;
 use varnavinyas_shabda::has_supported_analysis;
 
@@ -275,6 +275,21 @@ pub(super) fn candidate_is_supported(candidate: &str) -> bool {
 
 pub(super) fn candidate_is_authoritative_headword(candidate: &str) -> bool {
     kosha().lookup(candidate).is_some()
+}
+
+pub(super) fn candidate_can_host_namayogi(candidate: &str) -> bool {
+    kosha().lookup(candidate).is_some_and(|entry| {
+        !is_conjunction(entry.pos)
+            && !entry.pos.contains("निपात")
+            && !entry.pos.contains("विस्मयादिबोधक")
+            && !entry.pos.starts_with("उपसर्ग")
+    })
+}
+
+pub(super) fn candidate_is_conjunction(candidate: &str) -> bool {
+    kosha()
+        .lookup(candidate)
+        .is_some_and(|entry| is_conjunction(entry.pos))
 }
 
 pub(super) fn candidate_is_name_like(candidate: &str) -> bool {
