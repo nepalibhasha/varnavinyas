@@ -59,6 +59,7 @@ impl PassCollector {
     }
 
     pub(super) fn run_pass(&mut self, pass: DiagnosticPass, f: impl FnOnce(&mut Vec<Diagnostic>)) {
+        #[cfg(debug_assertions)]
         let before = self.diagnostics.len();
         #[cfg(debug_assertions)]
         let prefix_snapshot: Vec<_> = self
@@ -67,7 +68,8 @@ impl PassCollector {
             .map(|d| (d.span, d.incorrect.clone(), d.correction.clone(), d.kind))
             .collect();
         f(&mut self.diagnostics);
-        debug_assert!(
+        #[cfg(debug_assertions)]
+        assert!(
             self.diagnostics.len() >= before
                 && self.diagnostics[..before].iter().enumerate().all(|(i, d)| {
                     (d.span, d.incorrect.as_str(), d.correction.as_str(), d.kind)
