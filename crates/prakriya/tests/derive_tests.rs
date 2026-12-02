@@ -2136,3 +2136,26 @@ fn verb_rules_preserve_n_initial_roots_and_normalized_paryo_auxiliaries() {
         );
     }
 }
+
+#[test]
+fn attested_non_adjective_headwords_are_not_overwritten_by_adjective_dirgha() {
+    for clean in ["राति", "भरि"] {
+        let p = derive(clean);
+        assert!(
+            p.is_correct,
+            "{clean} must stay accepted rather than overridden by an adjective sense, got: {:?}",
+            p.steps
+        );
+    }
+
+    for (wrong, expected) in [("धनि", "धनी"), ("रोगि", "रोगी"), ("पहाडि", "पहाडी")]
+    {
+        let p = derive(wrong);
+        assert_eq!(p.output, expected, "{wrong}");
+        assert!(
+            has_varna_niyam_code(&p, "3(क)(ऊ)-8"),
+            "Expected 3(क)(ऊ)-8 citation for {wrong}, got: {:?}",
+            p.steps
+        );
+    }
+}

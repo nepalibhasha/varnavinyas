@@ -333,6 +333,13 @@ pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
             ));
         }
 
+        // Preserve attested headwords such as adverbs/postpositions (राति, भरि,
+        // कि, पछि) before checking whether a long-vowel counterfactual is an
+        // adjective; explicit source classes above still take precedence.
+        if varnavinyas_kosha::kosha().lookup(input).is_some() {
+            return None;
+        }
+
         if final_classes::is_adjective_final_dirgha(&explicit_dirgha) {
             return Some(Prakriya::corrected(
                 input,
@@ -344,13 +351,6 @@ pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
                     &explicit_dirgha,
                 )],
             ));
-        }
-
-        // The remaining endings are heuristic. Preserve attested headwords
-        // such as the conjunction कि and postposition पछि. Explicit source
-        // classes above and correction-table entries still take precedence.
-        if varnavinyas_kosha::kosha().lookup(input).is_some() {
-            return None;
         }
 
         let char_count = chars.len();
