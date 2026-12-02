@@ -282,7 +282,6 @@ pub(super) fn add_generalized_saishanik_jana_split(
             continue;
         }
 
-        diagnostics.retain(|d| !(d.span == span && matches!(d.kind, DiagnosticKind::Ambiguous)));
         diagnostics.push(Diagnostic {
             evidence: crate::DiagnosticEvidence::CuratedInventory,
             span,

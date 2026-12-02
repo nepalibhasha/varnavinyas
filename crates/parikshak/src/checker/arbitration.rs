@@ -60,10 +60,25 @@ impl PassCollector {
 
     pub(super) fn run_pass(&mut self, pass: DiagnosticPass, f: impl FnOnce(&mut Vec<Diagnostic>)) {
         let before = self.diagnostics.len();
+        #[cfg(debug_assertions)]
+        let prefix_snapshot: Vec<_> = self
+            .diagnostics
+            .iter()
+            .map(|d| (d.span, d.incorrect.clone(), d.correction.clone(), d.kind))
+            .collect();
         f(&mut self.diagnostics);
         debug_assert!(
-            self.diagnostics.len() >= before,
-            "checker passes must not shrink the shared diagnostics buffer"
+            self.diagnostics.len() >= before
+                && self.diagnostics[..before].iter().enumerate().all(|(i, d)| {
+                    (d.span, d.incorrect.as_str(), d.correction.as_str(), d.kind)
+                        == (
+                            prefix_snapshot[i].0,
+                            prefix_snapshot[i].1.as_str(),
+                            prefix_snapshot[i].2.as_str(),
+                            prefix_snapshot[i].3,
+                        )
+                }),
+            "checker passes must be append-only so PassCollector pass tags stay aligned"
         );
         self.passes.resize(self.diagnostics.len(), pass);
     }

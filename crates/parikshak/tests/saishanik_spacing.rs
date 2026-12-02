@@ -333,3 +333,24 @@ fn saishanik_bound_element_padayog_joins_and_guards() {
         );
     }
 }
+
+#[test]
+fn jana_split_does_not_shift_pass_tags_for_later_overlap_arbitration() {
+    let text = "हरुजना ऊनि";
+    let diags = check_text(text);
+
+    let harujana: Vec<_> = diags.iter().filter(|d| d.incorrect == "हरुजना").collect();
+    assert_eq!(
+        harujana.len(),
+        1,
+        "Expected single resolved diagnostic for हरुजना, got: {diags:?}"
+    );
+    assert_eq!(harujana[0].correction, "हरू जना");
+
+    let uuni: Vec<_> = diags.iter().filter(|d| d.incorrect == "ऊनि").collect();
+    assert_eq!(
+        uuni.len(),
+        1,
+        "Expected single arbitrated diagnostic for ऊनि, got: {diags:?}"
+    );
+}
