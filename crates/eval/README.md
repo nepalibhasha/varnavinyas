@@ -26,6 +26,11 @@ Unlike regular unit tests, this crate is about behavior quality and dataset-back
   - morphology expectations against curated fixtures
 - `grammar_eval.rs`
   - grammar-pass expectation checks
+- `checker_invariants.rs`
+  - gold bare/inflected idempotency and cycle checks
+  - attested title-name compound headword split protection
+  - risky clean-headword and strided `words.txt` invariant sampling
+  - `--ignored` full-lexicon census (`full_lexicon_invariant_census`)
 
 ## Fixture Sources
 
@@ -38,6 +43,12 @@ Unlike regular unit tests, this crate is about behavior quality and dataset-back
 
 ```bash
 cargo test -p varnavinyas-eval --tests -- --nocapture
+```
+
+To run the full-lexicon invariant census in release mode:
+
+```bash
+cargo test -p varnavinyas-eval --release --test checker_invariants full_lexicon_invariant_census -- --ignored --nocapture
 ```
 
 ## Example
