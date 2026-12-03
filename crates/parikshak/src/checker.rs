@@ -128,11 +128,16 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         return check_word_rules(word).map(|diag| (diag, DiagnosticPass::Word));
     }
 
-    // Explicit Section 4 / whole-word shuddha-table entries take precedence over
+    // Explicit Section 4 / whole-word shuddha-table entries, or unattested
+    // tokens that a rule corrects directly to an attested headword (e.g.
+    // पुस्तीका -> पुस्तिका, पत्रीका -> पत्रिका), take precedence over
     // inflectional analysis of the unstripped token.
-    if let Some(diag) =
-        check_word_rules(word).filter(|d| d.category == DiagnosticCategory::ShuddhaTable)
-    {
+    if let Some(diag) = check_word_rules(word).filter(|d| {
+        d.category == DiagnosticCategory::ShuddhaTable
+            || (!lex.contains(word)
+                && lex.lookup(&d.correction).is_some()
+                && lex.is_correction_target(&d.correction))
+    }) {
         return Some((diag, DiagnosticPass::Word));
     }
 
@@ -290,23 +295,32 @@ fn resolve_inflected_word(word: &str, lex: &varnavinyas_kosha::Kosha) -> Inflect
                 && (is_attested || lex.is_correction_target(&diag.correction))
             {
                 let candidate = format!("{}{}", diag.correction, detached);
-                let candidate_supported = if is_attested
-                    || matches!(
-                        diag.category,
-                        DiagnosticCategory::Chandrabindu | DiagnosticCategory::ShuddhaTable
-                    ) {
-                    lex.contains(&candidate)
-                        || lex.lookup(&candidate).is_some()
-                        || has_supported_analysis(&candidate)
-                } else {
-                    lex.contains(&candidate) || lex.lookup(&candidate).is_some()
-                };
+                let candidate_supported =
+                    (is_headword && !lex.contains(word) && is_inflectional_suffix_stack(&analysis))
+                        || if is_attested
+                            || matches!(
+                                diag.category,
+                                DiagnosticCategory::Chandrabindu | DiagnosticCategory::ShuddhaTable
+                            )
+                        {
+                            lex.contains(&candidate)
+                                || lex.lookup(&candidate).is_some()
+                                || has_supported_analysis(&candidate)
+                        } else {
+                            lex.contains(&candidate) || lex.lookup(&candidate).is_some()
+                        };
                 if candidate_supported {
                     return InflectedResolution::Diagnostic(reattach_detached_diagnostic(
                         diag, word, detached,
                     ));
                 }
             }
+            // A stem that triggered a rule diagnostic is not a clean stem:
+            // never treat a rejected correction as a clean headword inflection.
+            if is_headword {
+                break;
+            }
+            continue;
         }
         let has_nonstandard_suffix = analysis.suffix_segments.iter().any(|seg| seg.text == "हरु");
         if !has_nonstandard_suffix

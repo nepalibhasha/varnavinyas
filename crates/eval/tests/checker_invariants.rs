@@ -12,11 +12,41 @@ use varnavinyas_kosha::{Kosha, kosha, part_of_speech::is_noun};
 use varnavinyas_parikshak::{DiagnosticKind, check_text, check_word};
 
 const INFLECTIONS: &[&str] = &["को", "का", "मा", "ले", "बाट", "सम्म", "हरू"];
+const REVIEWED_INFLECTIONS: &[&str] = &["को", "का", "की", "मा", "ले", "लाई", "बाट", "सम्म", "हरू"];
 const CENSUS_INFLECTIONS: &[&str] = &["को", "मा", "ले", "बाट", "सम्म"];
 const TITLE_NAME_SUFFIXES: &[&str] =
     &["जिल्ला", "ताल", "नदी", "जाति", "समाज", "वर्ग", "धर्म", "महिना"];
 const RISKY_ENDINGS: &[&str] = &[
     "का", "की", "को", "मा", "ले", "त", "नि", "रे", "पो", "ति", "रि", "लि", "सी", "मी", "री", "ली",
+];
+const REVIEWED_INFLECTION_PAIRS: &[(&str, &str)] = &[
+    ("संज्वर", "सञ्ज्वर"),
+    ("अधोविन्दु", "अधोबिन्दु"),
+    ("आइतवार", "आइतबार"),
+    ("अवरोधविना", "अवरोधबिना"),
+    ("अण्डा", "अन्डा"),
+    ("संन्यस्त", "सन्न्यस्त"),
+    ("अहंभाव", "अहम्भाव"),
+    ("किंपुरुष", "किम्पुरुष"),
+    ("छर्लङ्ग", "छर्लङ"),
+    ("अधिकरणिक", "आधिकरणिक"),
+    ("अढाई", "अढाइ"),
+    ("अबीर", "अबिर"),
+    ("औषधि", "औषधी"),
+    ("आवलि", "आवली"),
+    ("थारु", "थारू"),
+    ("दूध", "दुध"),
+    ("ठूलो", "ठुलो"),
+    ("अगाडी", "अगाडि"),
+    ("बधू", "वधू"),
+    ("ग्यान", "ज्ञान"),
+    ("छेत्र", "क्षेत्र"),
+    ("कोट्", "कोट"),
+    ("दैनीकी", "दैनिकी"),
+    ("मिठाई", "मिठाइ"),
+    ("पुस्तीका", "पुस्तिका"),
+    ("बर्ष", "वर्ष"),
+    ("किर्कौंला", "किर्कौँला"),
 ];
 
 #[derive(Debug, Clone)]
@@ -217,9 +247,39 @@ fn is_non_prefix_noun_headword(word: &str, lex: &Kosha) -> bool {
         .is_some_and(|e| is_noun(e.pos) && !e.pos.starts_with("उपसर्ग"))
 }
 
+// Exact documented inflection gaps in docs/tests/gold.toml so any regression or
+// newly closed gap fails CI instead of drifting silently.
+const EXPECTED_GOLD_INFLECTION_GAPS: &[(&str, &str)] = &[
+    // मुख्याइँ is absent from words.txt/headwords.tsv, so unattested stem detachment skips it.
+    ("मुख्याई", "को"),
+    ("मुख्याई", "का"),
+    ("मुख्याई", "मा"),
+    ("मुख्याई", "ले"),
+    ("मुख्याई", "बाट"),
+    ("मुख्याई", "सम्म"),
+    ("मुख्याई", "हरू"),
+    // फाउन्डेसन is absent from words.txt/headwords.tsv, so unattested stem detachment skips it.
+    ("फाउण्डेसन", "को"),
+    ("फाउण्डेसन", "का"),
+    ("फाउण्डेसन", "मा"),
+    ("फाउण्डेसन", "ले"),
+    ("फाउण्डेसन", "बाट"),
+    ("फाउण्डेसन", "सम्म"),
+    ("फाउण्डेसन", "हरू"),
+    // Attested in words.txt; resolve_inflected_word excludes Halanta stems.
+    ("संसद", "को"),
+    ("संसद", "का"),
+    ("संसद", "मा"),
+    // PS-Saisanik-7(क)-तिर्यक् intentionally overrides to स्वीकार्नामा/स्वीकार्नाले.
+    ("स्वीकार्नु", "मा"),
+    ("स्वीकार्नु", "ले"),
+];
+
 #[test]
 fn gold_bare_and_inflected_idempotency() {
     let pairs = load_single_word_gold_pairs();
+    let expected_gaps: HashSet<(&str, &str)> =
+        EXPECTED_GOLD_INFLECTION_GAPS.iter().copied().collect();
     let mut known_or_new_word_cycles = Vec::new();
     let mut text_cycles = Vec::new();
     let mut bare_non_idempotent = Vec::new();
@@ -227,6 +287,8 @@ fn gold_bare_and_inflected_idempotency() {
     let mut inflected_incorrect_total = 0usize;
     let mut inflected_incorrect_detected = 0usize;
     let mut inflected_incorrect_missed = Vec::new();
+    let mut observed_missed_keys: HashSet<(String, String)> = HashSet::new();
+    let mut unexpected_misses = Vec::new();
 
     for pair in &pairs {
         assert!(
@@ -267,25 +329,44 @@ fn gold_bare_and_inflected_idempotency() {
             let expected = format!("{}{}", pair.correct, suffix);
             inflected_incorrect_total += 1;
             if let Some(fix) = step_check_word(&inf_incorrect) {
-                if fix.next == expected {
+                let matches_expected = pair
+                    .correct
+                    .split('/')
+                    .any(|alt| fix.next == format!("{alt}{suffix}"));
+                if matches_expected {
                     inflected_incorrect_detected += 1;
-                } else if inflected_incorrect_missed.len() < 20 {
-                    inflected_incorrect_missed.push(format!(
-                        "{inf_incorrect} -> {} (expected {expected})",
-                        fix.next
-                    ));
+                } else {
+                    let detail = format!(
+                        "{}:{} -> {} (expected {expected})",
+                        pair.incorrect, suffix, fix.next
+                    );
+                    if !expected_gaps.contains(&(pair.incorrect.as_str(), *suffix)) {
+                        unexpected_misses.push(detail.clone());
+                    }
+                    observed_missed_keys.insert((pair.incorrect.clone(), (*suffix).to_string()));
+                    inflected_incorrect_missed.push(detail);
                 }
                 if let Some(second) = step_check_word(&fix.next) {
                     if second.next == inf_incorrect {
                         known_or_new_word_cycles.push((inf_incorrect.clone(), fix.next.clone()));
                     }
                 }
-            } else if inflected_incorrect_missed.len() < 20 {
-                inflected_incorrect_missed
-                    .push(format!("{inf_incorrect} -> (none, exp {expected})"));
+            } else {
+                let detail = format!("{}:{} -> (none, exp {expected})", pair.incorrect, suffix);
+                if !expected_gaps.contains(&(pair.incorrect.as_str(), *suffix)) {
+                    unexpected_misses.push(detail.clone());
+                }
+                observed_missed_keys.insert((pair.incorrect.clone(), (*suffix).to_string()));
+                inflected_incorrect_missed.push(detail);
             }
         }
     }
+
+    let stale_exceptions: Vec<_> = EXPECTED_GOLD_INFLECTION_GAPS
+        .iter()
+        .copied()
+        .filter(|&(inc, sfx)| !observed_missed_keys.contains(&(inc.to_string(), sfx.to_string())))
+        .collect();
 
     println!(
         "\n[gold_bare_and_inflected_idempotency] pairs={} inflected_incorrect={}/{} ({:.1}%)",
@@ -296,7 +377,8 @@ fn gold_bare_and_inflected_idempotency() {
     );
     if !inflected_incorrect_missed.is_empty() {
         println!(
-            "  Sample missed/mismatch inflected incorrect: {}",
+            "  Documented missed/mismatch inflected incorrect ({}): {}",
+            inflected_incorrect_missed.len(),
             inflected_incorrect_missed.join(" | ")
         );
     }
@@ -313,6 +395,66 @@ fn gold_bare_and_inflected_idempotency() {
     assert!(
         known_or_new_word_cycles.is_empty() && text_cycles.is_empty(),
         "Gold inflection cycles detected: word={known_or_new_word_cycles:?}, text={text_cycles:?}"
+    );
+
+    assert!(
+        unexpected_misses.is_empty(),
+        "Unexpected gold inflected misses/mismatches detected: {unexpected_misses:?}"
+    );
+
+    assert!(
+        stale_exceptions.is_empty(),
+        "Remove newly passing entries from EXPECTED_GOLD_INFLECTION_GAPS: {stale_exceptions:?}"
+    );
+}
+
+#[test]
+fn reviewed_correction_pairs_propagate_across_inflections() {
+    let mut failures = Vec::new();
+    let mut checked = 0usize;
+
+    let mut check_pair = |incorrect: &str, expected: &str| {
+        checked += 1;
+        match check_word(incorrect) {
+            Some(diag) if !matches!(diag.kind, DiagnosticKind::Ambiguous) => {
+                if diag.correction != expected {
+                    failures.push(format!(
+                        "{incorrect} -> {} (expected {expected})",
+                        diag.correction
+                    ));
+                } else if let Some(second) = step_check_word(expected) {
+                    failures.push(format!(
+                        "{incorrect} -> {expected} is not 1-step idempotent: {expected} -> {}",
+                        second.next
+                    ));
+                }
+            }
+            Some(diag) => failures.push(format!(
+                "{incorrect} produced ambiguous suggestion {} (expected definitive {expected})",
+                diag.correction
+            )),
+            None => failures.push(format!("{incorrect} -> None (expected {expected})")),
+        }
+    };
+
+    for &(bare_incorrect, bare_expected) in REVIEWED_INFLECTION_PAIRS {
+        check_pair(bare_incorrect, bare_expected);
+        for &suffix in REVIEWED_INFLECTIONS {
+            let inf_incorrect = format!("{bare_incorrect}{suffix}");
+            let inf_expected = format!("{bare_expected}{suffix}");
+            check_pair(&inf_incorrect, &inf_expected);
+        }
+    }
+
+    check_pair("संज्वरद्वारा", "सञ्ज्वरद्वारा");
+
+    println!(
+        "\n[reviewed_correction_pairs_propagate_across_inflections] checked_forms={checked} failures={}",
+        failures.len()
+    );
+    assert!(
+        failures.is_empty(),
+        "Reviewed correction pairs failed inflection propagation or idempotency: {failures:?}"
     );
 }
 
@@ -498,6 +640,7 @@ fn full_lexicon_invariant_census() {
     // 1. Scan all words.txt entries under check_word (and verify check_text on flagged cycles).
     let mut words_non_hw_word_flags = BTreeMap::new();
     let mut hw_word_flags = BTreeMap::new();
+    let mut flagged_headwords: Vec<(String, String)> = Vec::new();
     let mut word_cycles = Vec::new();
     let mut word_cycle_total = 0usize;
     let mut non_idempotent = Vec::new();
@@ -508,6 +651,7 @@ fn full_lexicon_invariant_census() {
         if let Some(fix) = step_check_word(w) {
             if is_hw {
                 record_bucket(&mut hw_word_flags, &fix, w);
+                flagged_headwords.push((w.to_string(), fix.next.clone()));
             } else {
                 record_bucket(&mut words_non_hw_word_flags, &fix, w);
             }
@@ -568,42 +712,21 @@ fn full_lexicon_invariant_census() {
         }
     }
 
-    // 3. Scan strided 2,000 headwords x CENSUS_INFLECTIONS (10,000 inflected forms) under check_word.
+    // 3. Scan strided 2,000 clean headwords x CENSUS_INFLECTIONS (10,000 inflected forms)
+    //    for spurious flags/cycles, and scan ALL bare-flagged headwords across CENSUS_INFLECTIONS.
     let hw_indices = strided_indices(headwords.len(), 2_000);
     let mut clean_inf_word_flags = BTreeMap::new();
-    let mut bare_flagged_hws = 0usize;
-    let mut bare_inf_propagated = 0usize;
-    let mut bare_inf_total = 0usize;
     let mut inf_cycles = Vec::new();
     let mut inf_cycle_total = 0usize;
-    let mut propagation_gaps = Vec::new();
 
     for idx in hw_indices {
         let hw = headwords[idx];
-        let bare = step_check_word(hw);
-        if bare.is_some() {
-            bare_flagged_hws += 1;
+        if step_check_word(hw).is_some() {
+            continue;
         }
         for suffix in CENSUS_INFLECTIONS {
             let form = format!("{hw}{suffix}");
-            if let Some(ref bare_fix) = bare {
-                bare_inf_total += 1;
-                let expected = format!("{}{}", bare_fix.next, suffix);
-                match step_check_word(&form) {
-                    Some(inf_fix) if inf_fix.next == expected => {
-                        bare_inf_propagated += 1;
-                    }
-                    other => {
-                        if propagation_gaps.len() < 25 {
-                            let got = other.map_or_else(|| "NONE".to_string(), |f| f.next);
-                            propagation_gaps.push(format!(
-                                "{hw} -> {} | {form} -> {got} (exp {expected})",
-                                bare_fix.next
-                            ));
-                        }
-                    }
-                }
-            } else if let Some(fix) = step_check_word(&form) {
+            if let Some(fix) = step_check_word(&form) {
                 record_bucket(&mut clean_inf_word_flags, &fix, &form);
                 if let Some(second) = step_check_word(&fix.next) {
                     if second.next == form {
@@ -624,6 +747,49 @@ fn full_lexicon_invariant_census() {
         }
     }
 
+    let mut bare_inf_propagated = 0usize;
+    let mut bare_inf_total = 0usize;
+    let mut propagation_gaps = Vec::new();
+    for (hw, expected_bare) in &flagged_headwords {
+        for suffix in CENSUS_INFLECTIONS {
+            let form = format!("{hw}{suffix}");
+            bare_inf_total += 1;
+            let expected = format!("{expected_bare}{suffix}");
+            match step_check_word(&form) {
+                Some(inf_fix) => {
+                    if inf_fix.next == expected {
+                        bare_inf_propagated += 1;
+                    } else {
+                        propagation_gaps.push(format!(
+                            "{hw} -> {expected_bare} | {form} -> {} (exp {expected})",
+                            inf_fix.next
+                        ));
+                    }
+                    if let Some(second) = step_check_word(&inf_fix.next) {
+                        if second.next == form {
+                            inf_cycle_total += 1;
+                            if inf_cycles.len() < 50 {
+                                inf_cycles.push(format!(
+                                    "{form} ({}/{}) <-> {} ({}/{})",
+                                    inf_fix.category,
+                                    inf_fix.rule_code,
+                                    inf_fix.next,
+                                    second.category,
+                                    second.rule_code
+                                ));
+                            }
+                        }
+                    }
+                }
+                None => {
+                    propagation_gaps.push(format!(
+                        "{hw} -> {expected_bare} | {form} -> NONE (exp {expected})"
+                    ));
+                }
+            }
+        }
+    }
+
     println!(
         "\n=== FULL LEXICON INVARIANT CENSUS ({:.2}s) ===",
         start.elapsed().as_secs_f64()
@@ -635,7 +801,7 @@ fn full_lexicon_invariant_census() {
         2_000 * CENSUS_INFLECTIONS.len()
     );
     println!(
-        "2-step cycles: check_word(words.txt)={word_cycle_total} check_text(5K)={text_cycle_total} inflected(10K)={inf_cycle_total}"
+        "2-step cycles: check_word(words.txt)={word_cycle_total} check_text(5K)={text_cycle_total} inflected(10K+flagged)={inf_cycle_total}"
     );
     for c in &word_cycles {
         println!("  [word-cycle] {c}");
@@ -666,7 +832,9 @@ fn full_lexicon_invariant_census() {
         &clean_inf_word_flags,
     );
     println!(
-        "\nBare-flagged headwords in 2K sample: {bare_flagged_hws} | inflections propagated: {bare_inf_propagated}/{bare_inf_total}"
+        "\nAll bare-flagged headwords: {} | inflections propagated: {bare_inf_propagated}/{bare_inf_total} (gaps={})",
+        flagged_headwords.len(),
+        propagation_gaps.len()
     );
     for gap in &propagation_gaps {
         println!("  [prop-gap] {gap}");

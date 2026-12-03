@@ -2416,3 +2416,63 @@ fn inflected_final_dirgha_corrections_are_idempotent_and_preserve_attested_parti
         );
     }
 }
+
+#[test]
+fn flagged_headword_and_known_stem_inflections_do_not_pass_as_clean() {
+    let bare = check_word("संज्वर").expect("Expected diagnostic for संज्वर");
+    assert_eq!(bare.correction, "सञ्ज्वर");
+    assert!(!matches!(bare.kind, DiagnosticKind::Ambiguous));
+
+    for sfx in [
+        "को",
+        "का",
+        "की",
+        "मा",
+        "ले",
+        "लाई",
+        "बाट",
+        "सम्म",
+        "हरू",
+        "द्वारा",
+    ] {
+        let incorrect = format!("संज्वर{sfx}");
+        let expected = format!("सञ्ज्वर{sfx}");
+        let diag =
+            check_word(&incorrect).unwrap_or_else(|| panic!("Expected diagnostic for {incorrect}"));
+        assert_eq!(diag.correction, expected, "{incorrect}");
+        assert!(
+            !matches!(diag.kind, DiagnosticKind::Ambiguous),
+            "Expected definitive diagnostic for {incorrect}, got: {diag:?}"
+        );
+        assert!(
+            check_word(&expected).is_none(),
+            "Corrected form {expected} must be clean, got: {:?}",
+            check_word(&expected)
+        );
+    }
+
+    for (incorrect, expected) in [
+        ("कोट्को", "कोटको"),
+        ("कोट्मा", "कोटमा"),
+        ("पुस्तीका", "पुस्तिका"),
+        ("पत्रीका", "पत्रिका"),
+        ("तरीका", "तरिका"),
+    ] {
+        let diag =
+            check_word(incorrect).unwrap_or_else(|| panic!("Expected diagnostic for {incorrect}"));
+        assert_eq!(diag.correction, expected, "{incorrect}");
+        assert!(
+            check_word(expected).is_none(),
+            "Corrected form {expected} must be clean, got: {:?}",
+            check_word(expected)
+        );
+    }
+
+    for clean in ["बालीका", "तीरतिर"] {
+        assert!(
+            check_word(clean).is_none(),
+            "Attested clean form {clean} must not be flagged, got: {:?}",
+            check_word(clean)
+        );
+    }
+}
