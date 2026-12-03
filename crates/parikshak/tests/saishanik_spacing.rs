@@ -497,3 +497,32 @@ fn title_name_splits_respect_reviewed_inventory_and_protect_lexical_compound_hea
         );
     }
 }
+
+#[test]
+fn noun_headwords_before_namayogi_do_not_cycle_between_join_and_split() {
+    let diags = check_text("डिकोभन्दा");
+    assert!(
+        diags.is_empty(),
+        "Noun headword + namayogi डिकोभन्दा must remain unsplit, got: {diags:?}"
+    );
+
+    let join = check_text("डिको भन्दा");
+    assert_eq!(
+        join.len(),
+        1,
+        "Expected डिको भन्दा -> डिकोभन्दा, got: {join:?}"
+    );
+    assert_eq!(join[0].correction, "डिकोभन्दा");
+    assert!(
+        check_text(&join[0].correction).is_empty(),
+        "डिको भन्दा -> डिकोभन्दा must be idempotent"
+    );
+
+    for (incorrect, correction) in [
+        ("रामकोभन्दा", "रामको भन्दा"),
+        ("घरकोमाथि", "घरको माथि"),
+        ("तिमीलेभन्दा", "तिमीले भन्दा"),
+    ] {
+        assert_has_rewrite(incorrect, incorrect, correction, "पदवियोग (क)");
+    }
+}

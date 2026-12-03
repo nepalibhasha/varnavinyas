@@ -366,7 +366,7 @@ pub(super) mod final_classes {
     }
 
     pub(crate) fn is_hi_final_dirgha(output: &str) -> bool {
-        output.ends_with("ही") && output != "चाहिँ"
+        output.len() > "ही".len() && output.ends_with("ही") && output != "चाहिँ"
     }
 
     pub(crate) fn is_ari_tari_adverb_dirgha(output: &str) -> bool {

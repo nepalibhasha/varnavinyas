@@ -302,6 +302,9 @@ pub(super) fn candidate_is_name_like(candidate: &str) -> bool {
 }
 
 pub(super) fn plausible_vibhakti_attached_left(candidate: &str) -> bool {
+    if candidate_is_name_like(candidate) {
+        return false;
+    }
     for &suffix in VIBHAKTI_TOKENS {
         let Some(base) = candidate.strip_suffix(suffix) else {
             continue;

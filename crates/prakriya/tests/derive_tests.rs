@@ -2183,3 +2183,25 @@ fn su_prefix_dirgha_requires_tatsam_headwords_and_non_prefix_bases() {
         );
     }
 }
+
+#[test]
+fn final_dirgha_endings_require_non_empty_stem_without_monosyllable_cycles() {
+    for clean in ["डि", "हि", "सि"] {
+        let p = derive(clean);
+        assert!(
+            p.is_correct,
+            "Monosyllable {clean} must not trigger final-dirgha endings without a stem, got: {:?}",
+            p.steps
+        );
+    }
+
+    for (wrong, expected) in [("सी", "सि"), ("डी", "डि"), ("ही", "हि")] {
+        let p = derive(wrong);
+        assert_eq!(p.output, expected, "{wrong}");
+        assert!(
+            derive(&p.output).is_correct,
+            "{wrong} -> {} must converge without cycling back",
+            p.output
+        );
+    }
+}

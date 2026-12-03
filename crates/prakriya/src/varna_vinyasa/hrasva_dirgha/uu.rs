@@ -354,12 +354,14 @@ pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
         }
 
         let char_count = chars.len();
-        if (2..=4).contains(&char_count) {
+        if (2..=4).contains(&char_count) && varnavinyas_akshar::split_aksharas(input).len() >= 2 {
             let penult = chars[char_count - 2];
             let stem = input.strip_suffix('ि').unwrap_or(input);
-            let verb_supported = [format!("{stem}नु"), format!("{stem}्नु")]
-                .iter()
-                .any(|verb| varnavinyas_kosha::kosha().lookup(verb).is_some());
+            let verb_supported = [format!("{stem}नु"), format!("{stem}्नु")].iter().any(|verb| {
+                varnavinyas_kosha::kosha()
+                    .lookup(verb)
+                    .is_some_and(|entry| varnavinyas_kosha::part_of_speech::is_verb(entry.pos))
+            });
             if varnavinyas_akshar::is_vyanjan(penult) && verb_supported {
                 let mut output_chars = chars.clone();
                 output_chars[char_count - 1] = 'ी';
@@ -379,7 +381,7 @@ pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
 
         for ending in DIRGHA_II_ENDINGS {
             let hrasva_ending = ending.replace('ी', "ि");
-            if input.ends_with(&hrasva_ending) {
+            if input.len() > hrasva_ending.len() && input.ends_with(&hrasva_ending) {
                 if hrasva_ending == "नि"
                     && has_exact_headword_left_compound_tail(input, HRASVA_NI_COMPOUND_TAILS)
                 {
