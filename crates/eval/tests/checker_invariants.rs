@@ -310,28 +310,9 @@ fn gold_bare_and_inflected_idempotency() {
         "Gold bare incorrect corrections must be 1-step idempotent: {bare_non_idempotent:?}"
     );
 
-    // TODO(Step 2): drive known pre-existing gold cycle `भनीसम्म <-> भनिसम्म` to 0.
-    let unexpected_word_cycles: Vec<_> = known_or_new_word_cycles
-        .into_iter()
-        .filter(|(a, b)| {
-            !matches!(
-                (a.as_str(), b.as_str()),
-                ("भनीसम्म", "भनिसम्म") | ("भनिसम्म", "भनीसम्म")
-            )
-        })
-        .collect();
-    let unexpected_text_cycles: Vec<_> = text_cycles
-        .into_iter()
-        .filter(|(a, b)| {
-            !matches!(
-                (a.as_str(), b.as_str()),
-                ("भनीसम्म", "भनिसम्म") | ("भनिसम्म", "भनीसम्म")
-            )
-        })
-        .collect();
     assert!(
-        unexpected_word_cycles.is_empty() && unexpected_text_cycles.is_empty(),
-        "Unexpected gold inflection cycles detected: word={unexpected_word_cycles:?}, text={unexpected_text_cycles:?}"
+        known_or_new_word_cycles.is_empty() && text_cycles.is_empty(),
+        "Gold inflection cycles detected: word={known_or_new_word_cycles:?}, text={text_cycles:?}"
     );
 }
 
@@ -500,23 +481,9 @@ fn words_txt_strided_idempotency_and_census() {
         println!("  Cycles found in sample: {cycles:?}");
     }
 
-    // TODO(Step 2): eliminate known pre-existing cycles (`बारीको`/`बालिकी`) and drop allowlist.
-    let unexpected_cycles: Vec<_> = cycles
-        .into_iter()
-        .filter(|(a, b)| {
-            let bare_a = a.strip_prefix("text:").unwrap_or(a);
-            !matches!(
-                (bare_a, b.as_str()),
-                ("बारीको", "बारिको")
-                    | ("बारिको", "बारीको")
-                    | ("बालिकी", "बालीकी")
-                    | ("बालीकी", "बालिकी")
-            )
-        })
-        .collect();
     assert!(
-        unexpected_cycles.is_empty(),
-        "Unexpected 2-step correction cycles found in words.txt sample: {unexpected_cycles:?}"
+        cycles.is_empty(),
+        "2-step correction cycles found in words.txt sample: {cycles:?}"
     );
 }
 

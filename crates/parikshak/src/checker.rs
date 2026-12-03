@@ -3,7 +3,9 @@ use std::collections::HashSet;
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::DiagnosticKind;
 use varnavinyas_prakriya::Rule;
-use varnavinyas_shabda::{analyze_affixes, has_supported_analysis};
+use varnavinyas_shabda::{
+    AffixAnalysis, AffixKind, StemSupport, analyze_affixes, has_supported_analysis,
+};
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence};
 use crate::tokenizer::{
@@ -115,23 +117,8 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     }
 
     let lex = kosha();
-    if lex.contains(word) || lex.lookup(word).is_some() {
-        if let Some(diag) = check_word_impl(word) {
-            return Some((diag, DiagnosticPass::Word));
-        }
-        if lex.lookup(word).is_none() {
-            return check_inflected_rule_analyses(word, lex);
-        }
-        return None;
-    }
-
-    // A safe whole-word correction beats guessed suffix detachment. Do not
-    // promote an unsupported rewrite (e.g. रामकोपनि -> रामकोपनी) over an
-    // independently supported case-marker/particle stack.
-    if let Some(diag) =
-        check_word_rules(word).filter(|diag| lex.is_correction_target(&diag.correction))
-    {
-        return Some((diag, DiagnosticPass::Word));
+    if lex.lookup(word).is_some() {
+        return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
     }
 
     // In खोजिरहेको, -को belongs to the progressive participle, not a
@@ -141,24 +128,31 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         return check_word_rules(word).map(|diag| (diag, DiagnosticPass::Word));
     }
 
-    if let Some(analysis) = preferred_inflection_analysis(word, lex) {
-        if !analysis.suffixes.is_empty() {
-            if let Some(detached) = exact_detached_suffix(word, &analysis) {
-                if should_prefer_whole_word_over_short_nipat_split(&analysis.stem, detached, lex) {
-                    return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
-                }
-                if let Some(diag) = check_word_impl(&analysis.stem) {
-                    return Some((
-                        reattach_detached_diagnostic(diag, word, detached),
-                        DiagnosticPass::Word,
-                    ));
-                }
-            }
-            if let Some(res) = check_inflected_rule_analyses(word, lex) {
-                return Some(res);
-            }
-            return None;
-        }
+    // Explicit Section 4 / whole-word shuddha-table entries take precedence over
+    // inflectional analysis of the unstripped token.
+    if let Some(diag) =
+        check_word_rules(word).filter(|d| d.category == DiagnosticCategory::ShuddhaTable)
+    {
+        return Some((diag, DiagnosticPass::Word));
+    }
+
+    match resolve_inflected_word(word, lex) {
+        InflectedResolution::Diagnostic(diag) => return Some((diag, DiagnosticPass::Word)),
+        InflectedResolution::CleanHeadwordInflection => return None,
+        InflectedResolution::NoMatch => {}
+    }
+
+    if lex.contains(word) {
+        return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
+    }
+
+    // A safe whole-word correction beats guessed suffix detachment. Do not
+    // promote an unsupported rewrite (e.g. रामकोपनि -> रामकोपनी) over an
+    // independently supported case-marker/particle stack.
+    if let Some(diag) =
+        check_word_rules(word).filter(|diag| lex.is_correction_target(&diag.correction))
+    {
+        return Some((diag, DiagnosticPass::Word));
     }
 
     if let Some((stem, detached)) = best_supported_detachment(word, lex) {
@@ -203,50 +197,38 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word))
 }
 
-fn exact_detached_suffix<'a>(
-    word: &'a str,
-    analysis: &varnavinyas_shabda::AffixAnalysis,
-) -> Option<&'a str> {
-    let detached = word.strip_prefix(&analysis.stem)?;
-    if detached.is_empty() {
-        return None;
-    }
-    let expected_len: usize = analysis.suffixes.iter().map(String::len).sum();
-    if detached.len() != expected_len {
-        return None;
-    }
-    let mut rest = detached;
-    for suffix in &analysis.suffixes {
-        rest = rest.strip_prefix(suffix.as_str())?;
-    }
-    rest.is_empty().then_some(detached)
+enum InflectedResolution {
+    Diagnostic(Diagnostic),
+    CleanHeadwordInflection,
+    NoMatch,
 }
 
-fn preferred_inflection_analysis(
-    word: &str,
-    lex: &varnavinyas_kosha::Kosha,
-) -> Option<varnavinyas_shabda::AffixAnalysis> {
-    let analyses = analyze_affixes(word);
-    if analyses.first().is_none_or(|a| a.suffixes.is_empty()) {
-        return analyses.into_iter().next();
-    }
-    if let Some(best_headword) = analyses
-        .iter()
-        .filter(|a| {
-            !a.suffixes.is_empty()
-                && exact_detached_suffix(word, a).is_some()
-                && lex.lookup(&a.stem).is_some()
+fn is_inflectional_suffix_stack(analysis: &AffixAnalysis) -> bool {
+    !analysis.suffix_segments.is_empty()
+        && analysis.suffix_segments.iter().all(|seg| {
+            matches!(
+                seg.kind,
+                AffixKind::CaseMarker
+                    | AffixKind::PluralMarker
+                    | AffixKind::Postposition
+                    | AffixKind::ComparisonMarker
+            )
         })
-        .max_by(|a, b| {
-            a.stem
-                .len()
-                .cmp(&b.stem.len())
-                .then_with(|| a.score.cmp(&b.score))
-        })
-    {
-        return Some(best_headword.clone());
-    }
-    analyses.into_iter().next()
+}
+
+fn exact_sorted_analyses(word: &str) -> Vec<AffixAnalysis> {
+    let mut analyses: Vec<AffixAnalysis> = analyze_affixes(word)
+        .into_iter()
+        .filter(|a| !a.suffixes.is_empty() && a.exact_suffix_concat)
+        .collect();
+    analyses.sort_by(|a, b| {
+        b.stem
+            .len()
+            .cmp(&a.stem.len())
+            .then_with(|| b.stem_support.cmp(&a.stem_support))
+            .then_with(|| b.score.cmp(&a.score))
+    });
+    analyses
 }
 
 fn is_headword_compound_covering_suffix(
@@ -275,40 +257,31 @@ fn is_headword_compound_covering_suffix(
     false
 }
 
-fn check_inflected_rule_analyses(
-    word: &str,
-    lex: &varnavinyas_kosha::Kosha,
-) -> Option<(Diagnostic, DiagnosticPass)> {
-    let mut analyses = analyze_affixes(word);
-    analyses.sort_by(|a, b| {
-        b.stem
-            .len()
-            .cmp(&a.stem.len())
-            .then_with(|| b.score.cmp(&a.score))
-    });
-
+fn resolve_inflected_word(word: &str, lex: &varnavinyas_kosha::Kosha) -> InflectedResolution {
     let mut saw_attested_stem = false;
-    for analysis in analyses {
-        if analysis.suffixes.is_empty()
-            || varnavinyas_akshar::split_aksharas(&analysis.stem).len() < 2
+    let mut clean_inflection: Option<(usize, usize)> = None;
+    for analysis in exact_sorted_analyses(word) {
+        if varnavinyas_akshar::split_aksharas(&analysis.stem).len() < 2 {
+            continue;
+        }
+        let Some(detached) = word.strip_prefix(&analysis.stem) else {
+            continue;
+        };
+        if detached.is_empty()
+            || should_prefer_whole_word_over_short_nipat_split(&analysis.stem, detached, lex)
         {
             continue;
         }
-        let Some(detached) = exact_detached_suffix(word, &analysis) else {
-            continue;
-        };
-        if should_prefer_whole_word_over_short_nipat_split(&analysis.stem, detached, lex) {
-            continue;
-        }
-        let is_headword = lex.lookup(&analysis.stem).is_some();
-        let is_known_word = lex.contains(&analysis.stem);
-        let is_attested = is_headword || is_known_word;
+        let is_headword = analysis.stem_support == StemSupport::Headword;
+        let is_attested = analysis.stem_support.is_attested();
+        let is_progressive = analysis.stem_support == StemSupport::ProgressiveVerb;
         if !is_attested
+            && !is_progressive
             && (saw_attested_stem || is_headword_compound_covering_suffix(word, detached, lex))
         {
             continue;
         }
-        if is_attested {
+        if is_attested || is_progressive {
             saw_attested_stem = true;
         }
         if let Some(diag) = check_word_rules(&analysis.stem) {
@@ -329,18 +302,56 @@ fn check_inflected_rule_analyses(
                     lex.contains(&candidate) || lex.lookup(&candidate).is_some()
                 };
                 if candidate_supported {
-                    return Some((
-                        reattach_detached_diagnostic(diag, word, detached),
-                        DiagnosticPass::Word,
+                    return InflectedResolution::Diagnostic(reattach_detached_diagnostic(
+                        diag, word, detached,
                     ));
                 }
             }
         }
-        if is_headword {
-            return None;
+        let has_nonstandard_suffix = analysis.suffix_segments.iter().any(|seg| seg.text == "हरु");
+        if !has_nonstandard_suffix
+            && (is_attested || is_progressive)
+            && (is_inflectional_suffix_stack(&analysis) || !lex.contains(word))
+            && clean_inflection.is_none()
+        {
+            clean_inflection = Some((analysis.stem.len(), analysis.suffix_segments.len()));
+        }
+        if is_headword && !has_nonstandard_suffix {
+            break;
         }
     }
-    None
+
+    if let Some((clean_stem_len, suffix_count)) = clean_inflection {
+        if suffix_count >= 2 {
+            for (stem, detached) in detachment_candidates(word, lex) {
+                if stem.len() <= clean_stem_len
+                    || should_prefer_whole_word_over_short_nipat_split(&stem, &detached, lex)
+                {
+                    continue;
+                }
+                let Some(diag) = check_word_rules(&stem) else {
+                    continue;
+                };
+                if matches!(diag.kind, DiagnosticKind::Ambiguous)
+                    || diag.category == DiagnosticCategory::Halanta
+                {
+                    continue;
+                }
+                let candidate = format!("{}{}", diag.correction, detached);
+                if lex.contains(&candidate)
+                    || lex.lookup(&candidate).is_some()
+                    || has_supported_analysis(&candidate)
+                {
+                    return InflectedResolution::Diagnostic(reattach_detached_diagnostic(
+                        diag, word, &detached,
+                    ));
+                }
+            }
+        }
+        return InflectedResolution::CleanHeadwordInflection;
+    }
+
+    InflectedResolution::NoMatch
 }
 
 fn reattach_detached_diagnostic(mut diag: Diagnostic, word: &str, detached: &str) -> Diagnostic {

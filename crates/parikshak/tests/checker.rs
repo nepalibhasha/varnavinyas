@@ -2319,7 +2319,6 @@ fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() 
         ("धीमाको", "धिमाको"),
         ("धीमामा", "धिमामा"),
         ("सखरखण्डको", "सखरखन्डको"),
-        ("सूरोबाट", "सुरोबाट"),
     ] {
         let diag = check_word(incorrect)
             .unwrap_or_else(|| panic!("Expected inflected diagnostic for {incorrect}"));
@@ -2360,10 +2359,27 @@ fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() 
         "सीमासम्म",
         "सुरो",
         "सुरोबाट",
+        "सूरो",
+        "सूरोबाट",
         "भूसीमा",
         "भारतको दक्षिणी भूसीमा हो।",
         "जलसीमा",
         "अव्ययपुस्तिका",
+        "पानीलाई",
+        "नानीलाई",
+        "जग्गाधनीलाई",
+        "भनीसम्म",
+        "बारीको",
+        "बालीकी",
+        "बालीको",
+        "गरीको",
+        "एनीमा",
+        "पहेलीका",
+        "भूलमा",
+        "सूपोले",
+        "ऊनलाई",
+        "भीमले",
+        "तीरतिर",
         "राति उड्ने जन्तु।",
         "दिनभरि काम गर्यो।",
     ] {
@@ -2371,6 +2387,32 @@ fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() 
         assert!(
             diags.is_empty(),
             "Expected no diagnostics for {clean:?}, got: {diags:?}"
+        );
+    }
+}
+
+#[test]
+fn inflected_final_dirgha_corrections_are_idempotent_and_preserve_attested_particle_words() {
+    for (incorrect, expected) in [
+        ("पानिलाई", "पानीलाई"),
+        ("नानिलाई", "नानीलाई"),
+        ("भनिसम्म", "भनीसम्म"),
+        ("बारिको", "बारीको"),
+        ("बालिकी", "बालीकी"),
+        ("गरिको", "गरीको"),
+        ("एनिमा", "एनीमा"),
+        ("जगत", "जगत्"),
+        ("मरुत", "मरुत्"),
+        ("खूबै", "खुबै"),
+    ] {
+        let diag =
+            check_word(incorrect).unwrap_or_else(|| panic!("Expected diagnostic for {incorrect}"));
+        assert_eq!(diag.correction, expected, "{incorrect}");
+        assert!(
+            check_word(&diag.correction).is_none(),
+            "Correction for {incorrect} -> {} must be idempotent, got: {:?}",
+            diag.correction,
+            check_word(&diag.correction)
         );
     }
 }
