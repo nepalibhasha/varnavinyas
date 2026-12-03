@@ -437,3 +437,38 @@ fn pronoun_suffix_splits_require_an_explicit_derivation() {
         assert!(m.suffixes.contains(&"ई".to_string()));
     }
 }
+
+#[test]
+fn affix_analysis_exposes_stem_support_and_exact_concatenation() {
+    use varnavinyas_shabda::{StemSupport, analyze_affixes};
+
+    let prakriti = analyze_affixes("प्रकृतिको");
+    let exact = prakriti
+        .iter()
+        .find(|a| a.stem == "प्रकृति" && a.suffixes == ["को"])
+        .expect("प्रकृति + को analysis must exist");
+    assert_eq!(exact.stem_support, StemSupport::Headword);
+    assert!(exact.exact_suffix_concat);
+
+    let overlap = prakriti
+        .iter()
+        .find(|a| a.stem == "प्रकृतिक")
+        .expect("overlapping प्रकृतिक analysis expected");
+    assert!(!overlap.exact_suffix_concat);
+
+    let bhusima = analyze_affixes("भूसीमा");
+    let bhusi = bhusima
+        .iter()
+        .find(|a| a.stem == "भूसी" && a.suffixes == ["मा"])
+        .expect("भूसी + मा analysis expected");
+    assert_eq!(bhusi.stem_support, StemSupport::SelfSibling);
+    assert!(bhusi.exact_suffix_concat);
+
+    let pustikama = analyze_affixes("पुस्तिकामा");
+    let pustika = pustikama
+        .iter()
+        .find(|a| a.stem == "पुस्तिका" && a.suffixes == ["मा"])
+        .expect("पुस्तिका + मा analysis expected");
+    assert_eq!(pustika.stem_support, StemSupport::Headword);
+    assert!(pustika.exact_suffix_concat);
+}

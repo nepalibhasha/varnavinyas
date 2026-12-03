@@ -5,7 +5,7 @@ mod relational_suffixes;
 pub mod tables;
 
 pub use morphology::{
-    AffixAnalysis, AffixKind, AffixSegment, Morpheme, RootCandidate, analyze_affixes,
+    AffixAnalysis, AffixKind, AffixSegment, Morpheme, RootCandidate, StemSupport, analyze_affixes,
     best_analysis, best_root, decompose, has_known_root, has_supported_analysis,
     lookup_root_candidates,
 };

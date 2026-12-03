@@ -79,15 +79,99 @@ impl BaseSupport {
     }
 }
 
-fn has_attested_suffixed_sibling(word: &str, lex: &Kosha) -> bool {
-    tables::PARTICLES
+/// How the stripped `stem` of an [`AffixAnalysis`] is supported by lexical evidence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum StemSupport {
+    /// Supported only because the surface word itself matches a suffixed form of the stem.
+    SelfSibling,
+    /// Supported via prefix stripping to an attested root.
+    PrefixedRoot,
+    /// Supported by a different attested suffixed sibling in the lexicon.
+    IndependentSibling,
+    /// Supported as a progressive verb stem.
+    ProgressiveVerb,
+    /// Supported as an attested non-headword form in `words.txt`.
+    KnownWord,
+    /// Supported directly as an attested headword in `headwords.tsv`.
+    Headword,
+}
+
+impl StemSupport {
+    /// Returns whether the stripped stem itself is directly attested in the lexicon.
+    pub fn is_attested(self) -> bool {
+        matches!(self, Self::KnownWord | Self::Headword)
+    }
+}
+
+fn suffixed_sibling_support(word: &str, surface: &str, lex: &Kosha) -> (bool, bool) {
+    let mut independent = false;
+    let mut self_match = false;
+    for suffix in tables::PARTICLES
         .iter()
         .chain(tables::CASE_MARKERS.iter())
         .chain(tables::PLURAL_MARKERS.iter())
-        .any(|suffix| {
-            let candidate = format!("{word}{suffix}");
-            lex.contains(&candidate) || lex.lookup(&candidate).is_some()
-        })
+    {
+        let candidate = format!("{word}{suffix}");
+        if lex.contains(&candidate) || lex.lookup(&candidate).is_some() {
+            if candidate == surface {
+                self_match = true;
+            } else {
+                independent = true;
+                break;
+            }
+        }
+    }
+    (independent, self_match)
+}
+
+fn has_attested_suffixed_sibling(word: &str, lex: &Kosha) -> bool {
+    let (independent, self_match) = suffixed_sibling_support(word, "", lex);
+    independent || self_match
+}
+
+fn classify_stem_support(
+    stem: &str,
+    surface: &str,
+    prefixes: &[String],
+    lex: &Kosha,
+) -> StemSupport {
+    if lex.lookup(stem).is_some() {
+        return StemSupport::Headword;
+    }
+    if lex.contains(stem) {
+        return StemSupport::KnownWord;
+    }
+    if crate::has_supported_progressive_form(stem) {
+        return StemSupport::ProgressiveVerb;
+    }
+    let (independent_sibling, _) = suffixed_sibling_support(stem, surface, lex);
+    if independent_sibling {
+        return StemSupport::IndependentSibling;
+    }
+    if !prefixes.is_empty() {
+        return StemSupport::PrefixedRoot;
+    }
+    StemSupport::SelfSibling
+}
+
+fn is_exact_suffix_concat(surface: &str, stem: &str, suffixes: &[String]) -> bool {
+    let Some(mut rest) = surface.strip_prefix(stem) else {
+        return false;
+    };
+    if suffixes.is_empty() {
+        return rest.is_empty();
+    }
+    let expected_len: usize = suffixes.iter().map(String::len).sum();
+    if rest.len() != expected_len {
+        return false;
+    }
+    for suffix in suffixes {
+        let Some(next) = rest.strip_prefix(suffix.as_str()) else {
+            return false;
+        };
+        rest = next;
+    }
+    rest.is_empty()
 }
 
 // A prefixed word does not independently establish its remainder as a root:
@@ -157,6 +241,10 @@ pub struct AffixAnalysis {
     pub suffixes: Vec<String>,
     /// Recognized suffix segments with explicit kind metadata.
     pub suffix_segments: Vec<AffixSegment>,
+    /// Provenance of lexical support for `stem`.
+    pub stem_support: StemSupport,
+    /// Whether `surface == stem + suffixes.concat()` without shared-onset overlap.
+    pub exact_suffix_concat: bool,
     /// Stable ranking score. Higher is better.
     pub score: u16,
 }
@@ -171,6 +259,7 @@ fn push_affix_analysis(
     prefixes: &[String],
     suffixes: &[AffixSegment],
     support: BaseSupport,
+    lex: &Kosha,
 ) {
     if !support.is_supported() {
         return;
@@ -198,6 +287,9 @@ fn push_affix_analysis(
         return;
     }
 
+    let stem_support = classify_stem_support(stem, surface, prefixes, lex);
+    let exact_suffix_concat = is_exact_suffix_concat(surface, stem, &stored_suffixes);
+
     analyses.push(AffixAnalysis {
         surface: surface.to_string(),
         stem: stem.to_string(),
@@ -206,6 +298,8 @@ fn push_affix_analysis(
         prefix_segments: stored_prefix_segments,
         suffixes: stored_suffixes,
         suffix_segments: stored_suffix_segments,
+        stem_support,
+        exact_suffix_concat,
         score: affix_score(surface, prefixes, suffixes, support),
     });
 }
@@ -224,7 +318,7 @@ fn collect_prefixed_analyses(
 ) {
     let support = base_support(current, lex);
     push_affix_analysis(
-        analyses, seen, surface, stem, current, prefixes, suffixes, support,
+        analyses, seen, surface, stem, current, prefixes, suffixes, support, lex,
     );
 
     // A progressive's linking form is verbal, not a Sanskrit prefix (परि),
