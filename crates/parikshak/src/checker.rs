@@ -317,7 +317,11 @@ fn check_inflected_rule_analyses(
                 && (is_attested || lex.is_correction_target(&diag.correction))
             {
                 let candidate = format!("{}{}", diag.correction, detached);
-                let candidate_supported = if is_attested {
+                let candidate_supported = if is_attested
+                    || matches!(
+                        diag.category,
+                        DiagnosticCategory::Chandrabindu | DiagnosticCategory::ShuddhaTable
+                    ) {
                     lex.contains(&candidate)
                         || lex.lookup(&candidate).is_some()
                         || has_supported_analysis(&candidate)

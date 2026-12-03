@@ -2310,6 +2310,7 @@ fn migrated_pattern_rule_stems_preserve_inflected_diagnostics() {
 #[test]
 fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() {
     for (incorrect, expected) in [
+        ("किर्कौंलाका", "किर्कौँलाका"),
         ("पुस्तीकामा", "पुस्तिकामा"),
         ("बर्षसम्म", "वर्षसम्म"),
         ("मिठाईको", "मिठाइको"),
@@ -2340,6 +2341,7 @@ fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() 
     assert_eq!(multi_inflected.correction, "मिठाइहरूको");
 
     for clean in [
+        "किर्कौँलाका",
         "तरिकाले",
         "पत्रिकामा",
         "पुस्तिकामा",
