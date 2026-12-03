@@ -249,6 +249,32 @@ fn preferred_inflection_analysis(
     analyses.into_iter().next()
 }
 
+fn is_headword_compound_covering_suffix(
+    word: &str,
+    detached: &str,
+    lex: &varnavinyas_kosha::Kosha,
+) -> bool {
+    let max_split = word.len().saturating_sub(detached.len());
+    for (idx, _) in word.char_indices().skip(1) {
+        if idx >= max_split {
+            break;
+        }
+        let left = &word[..idx];
+        let right = &word[idx..];
+        if left.chars().count() < 2 || left.ends_with('्') {
+            continue;
+        }
+        if lex
+            .lookup(left)
+            .is_some_and(|entry| !entry.pos.starts_with("उपसर्ग"))
+            && lex.lookup(right).is_some()
+        {
+            return true;
+        }
+    }
+    false
+}
+
 fn check_inflected_rule_analyses(
     word: &str,
     lex: &varnavinyas_kosha::Kosha,
@@ -277,7 +303,9 @@ fn check_inflected_rule_analyses(
         let is_headword = lex.lookup(&analysis.stem).is_some();
         let is_known_word = lex.contains(&analysis.stem);
         let is_attested = is_headword || is_known_word;
-        if !is_attested && saw_attested_stem {
+        if !is_attested
+            && (saw_attested_stem || is_headword_compound_covering_suffix(word, detached, lex))
+        {
             continue;
         }
         if is_attested {
@@ -289,10 +317,14 @@ fn check_inflected_rule_analyses(
                 && (is_attested || lex.is_correction_target(&diag.correction))
             {
                 let candidate = format!("{}{}", diag.correction, detached);
-                if lex.contains(&candidate)
-                    || lex.lookup(&candidate).is_some()
-                    || has_supported_analysis(&candidate)
-                {
+                let candidate_supported = if is_attested {
+                    lex.contains(&candidate)
+                        || lex.lookup(&candidate).is_some()
+                        || has_supported_analysis(&candidate)
+                } else {
+                    lex.contains(&candidate) || lex.lookup(&candidate).is_some()
+                };
+                if candidate_supported {
                     return Some((
                         reattach_detached_diagnostic(diag, word, detached),
                         DiagnosticPass::Word,
