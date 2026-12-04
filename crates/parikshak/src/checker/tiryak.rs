@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
-use varnavinyas_kosha::kosha;
-use varnavinyas_kosha::part_of_speech::{is_noun, is_pronoun};
+use varnavinyas_kosha::part_of_speech::{is_noun, is_pronoun, is_verb};
+use varnavinyas_kosha::{Kosha, kosha};
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
 use varnavinyas_shabda::has_supported_analysis;
 
@@ -251,6 +251,9 @@ fn subrule_ka_pair_correction(left_surface: &str, right_surface: &str) -> Option
 }
 
 fn subrule_ka_joined_correction(surface: &str) -> Option<String> {
+    if kosha().lookup(surface).is_some() {
+        return None;
+    }
     for suffix in ["ले", "मा"] {
         if let Some(stem) = surface.strip_suffix(suffix) {
             if let Some(correction) = subrule_ka_stem_and_suffix(stem, suffix) {
@@ -261,19 +264,76 @@ fn subrule_ka_joined_correction(surface: &str) -> Option<String> {
     None
 }
 
+fn is_verb_nu_headword(word: &str, lex: &Kosha) -> bool {
+    lex.lookup(word)
+        .is_some_and(|e| is_verb(e.pos) || (word.ends_with("नु") && e.pos.contains("टुक्का")))
+}
+
+fn is_verbal_nu_stem(stem: &str, lex: &Kosha) -> bool {
+    if stem == "नु" || stem.chars().count() < 3 {
+        return false;
+    }
+    if lex.lookup(stem).is_some() {
+        return is_verb_nu_headword(stem, lex);
+    }
+    if stem
+        .strip_prefix('न')
+        .is_some_and(|pos| is_verb_nu_headword(pos, lex))
+    {
+        return true;
+    }
+    let derived = varnavinyas_prakriya::derive(stem);
+    !derived.is_correct && is_verb_nu_headword(&derived.output, lex)
+}
+
+fn is_verbal_eko_stem(stem: &str, lex: &Kosha) -> bool {
+    let Some(root) = stem.strip_suffix("एको") else {
+        return false;
+    };
+    if root.is_empty() {
+        return false;
+    }
+    if lex
+        .lookup(stem)
+        .is_some_and(|entry| is_noun(entry.pos) && !is_verb(entry.pos))
+    {
+        return false;
+    }
+    if lex.contains(stem)
+        || lex.lookup(stem).is_some()
+        || stem
+            .strip_prefix('न')
+            .is_some_and(|pos| lex.contains(pos) || lex.lookup(pos).is_some())
+    {
+        return true;
+    }
+
+    let mut candidates = vec![format!("{root}नु"), format!("{root}्नु"), format!("{root}उनु")];
+    if let Some(r) = root.strip_suffix('इ') {
+        candidates.push(format!("{r}इनु"));
+    }
+    if let Some(r) = root.strip_suffix('ि') {
+        candidates.push(format!("{r}िनु"));
+    }
+    candidates
+        .iter()
+        .any(|candidate| is_verbal_nu_stem(candidate, lex))
+}
+
 fn subrule_ka_stem_and_suffix(stem: &str, suffix: &str) -> Option<String> {
     if !matches!(suffix, "ले" | "मा") {
         return None;
     }
 
+    let lex = kosha();
     if let Some(base) = stem.strip_suffix("ो") {
-        if stem.ends_with("एको") {
+        if stem.ends_with("एको") && is_verbal_eko_stem(stem, lex) {
             return Some(format!("{base}ा{suffix}"));
         }
     }
 
     if let Some(base) = stem.strip_suffix("ु") {
-        if stem.ends_with("नु") {
+        if stem.ends_with("नु") && is_verbal_nu_stem(stem, lex) {
             return Some(format!("{base}ा{suffix}"));
         }
     }
@@ -411,5 +471,53 @@ mod tests {
         let text = "यो प्रसारण";
         let tokens = tokenize_analyzed(text);
         assert!(analyze_determiner_context(text, &tokens[0], &tokens[1]).is_none());
+    }
+
+    #[test]
+    fn subrule_ka_ignores_non_verb_nouns_and_preserves_verbal_forms() {
+        for non_verb in [
+            "भानुमा",
+            "धेनुमा",
+            "नुमा",
+            "कानुले",
+            "आदिमनुले",
+            "मनुमा",
+            "अँगेनुमा",
+            "अचानुमा",
+            "एकोमा",
+        ] {
+            let token = tokenize_analyzed(non_verb).into_iter().next().unwrap();
+            assert!(
+                analyze_joined_token(non_verb, &token).is_none(),
+                "{non_verb} must not trigger तिर्यक्"
+            );
+        }
+
+        for pair_text in ["भानु मा", "धेनु ले"] {
+            let tokens = tokenize_analyzed(pair_text);
+            assert!(
+                analyze_split_pair(pair_text, &tokens[0], &tokens[1]).is_none(),
+                "{pair_text} must not trigger तिर्यक्"
+            );
+        }
+
+        for (wrong, expected) in [
+            ("भएकोमा", "भएकामा"),
+            ("नभएकोमा", "नभएकामा"),
+            ("गर्नुले", "गर्नाले"),
+            ("गर्नुमा", "गर्नामा"),
+            ("नगर्नुले", "नगर्नाले"),
+            ("स्वीकार्नुमा", "स्वीकार्नामा"),
+            ("स्विकार्नुमा", "स्विकार्नामा"),
+            ("आइपुग्नुमा", "आइपुग्नामा"),
+            ("गरिएकोमा", "गरिएकामा"),
+            ("खाएकोले", "खाएकाले"),
+        ] {
+            let token = tokenize_analyzed(wrong).into_iter().next().unwrap();
+            let analysis = analyze_joined_token(wrong, &token)
+                .unwrap_or_else(|| panic!("Expected तिर्यक् for {wrong}"));
+            assert_eq!(analysis.subrule, TiryakSubrule::Ka);
+            assert_eq!(analysis.correction, expected, "{wrong}");
+        }
     }
 }

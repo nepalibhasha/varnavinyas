@@ -120,3 +120,37 @@ fn dotted_ps_abbreviations_normalize_reviewed_vowels_without_affecting_nepali_ab
         assert!(diagnostics.is_empty(), "{nepali_abbr}: {diagnostics:?}");
     }
 }
+
+#[test]
+fn bracketed_dictionary_abbreviations_preserve_short_tokens_and_keep_prose_checks() {
+    for abbr in ["[लि.]", "[सं.]", "[रू.]", "[अङ्.]", "[प्रा.]", "(वि.)"]
+    {
+        let diagnostics = check_text_with_options(abbr, CheckOptions::default());
+        assert!(
+            diagnostics.is_empty(),
+            "Bracketed abbreviation {abbr} must produce no diagnostics, got: {diagnostics:?}"
+        );
+    }
+
+    let mixed = check_text_with_options("[सं. द्वीतीय]", CheckOptions::default());
+    assert!(
+        mixed
+            .iter()
+            .any(|d| d.incorrect == "द्वीतीय" && d.correction == "द्वितीय"),
+        "Expected द्वीतीय -> द्वितीय inside brackets, got: {mixed:?}"
+    );
+
+    let prose = check_text_with_options("हामि बी.बी.सी. समाचार पढ्छौँ.\n", CheckOptions::default());
+    assert!(
+        prose
+            .iter()
+            .any(|d| d.incorrect == "हामि" && d.correction == "हामी"),
+        "Expected हामि -> हामी, got: {prose:?}"
+    );
+    assert!(
+        prose
+            .iter()
+            .any(|d| d.incorrect == "." && d.correction == "।"),
+        "Expected prose . -> ।, got: {prose:?}"
+    );
+}

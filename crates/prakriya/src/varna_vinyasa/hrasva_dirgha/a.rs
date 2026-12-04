@@ -200,12 +200,15 @@ pub fn rule_prefix_hrasva(input: &str) -> Option<Prakriya> {
 
 pub fn rule_dvi_tri_hrasva(input: &str) -> Option<Prakriya> {
     let lex = varnavinyas_kosha::kosha();
+    if rule_protected_input(input) || lex.lookup(input).is_some() {
+        return None;
+    }
     for (wrong, correct) in [("द्वी", "द्वि"), ("त्री", "त्रि")] {
         if !input.starts_with(wrong) {
             continue;
         }
         let output = input.replacen(wrong, correct, 1);
-        if output == input || !lex.contains(&output) {
+        if output == input || !lex.is_correction_target(&output) {
             continue;
         }
         return Some(Prakriya::corrected(

@@ -9,7 +9,7 @@ use varnavinyas_shabda::{
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence};
 use crate::tokenizer::{
-    best_supported_detachment, detachment_candidates,
+    AnalyzedToken, best_supported_detachment, detachment_candidates,
     should_prefer_whole_word_over_short_nipat_split, tokenize_analyzed,
 };
 
@@ -392,6 +392,42 @@ fn apply_orthography_mode(mut diag: Diagnostic, mode: OrthographyMode) -> Diagno
     diag
 }
 
+fn is_bracketed_abbreviation_token(text: &str, token: &AnalyzedToken) -> bool {
+    if !text[token.end..].starts_with('.') {
+        return false;
+    }
+    if varnavinyas_akshar::split_aksharas(token.source_text(text)).len() > 2 {
+        return false;
+    }
+
+    let mut open_bracket = None;
+    for ch in text[..token.start].chars().rev() {
+        match ch {
+            '\n' | ']' | ')' => break,
+            '[' | '(' => {
+                open_bracket = Some(ch);
+                break;
+            }
+            _ => {}
+        }
+    }
+    let expected_close = match open_bracket {
+        Some('[') => ']',
+        Some('(') => ')',
+        _ => return false,
+    };
+
+    for ch in text[token.end + 1..].chars() {
+        if ch == '\n' {
+            return false;
+        }
+        if ch == expected_close {
+            return true;
+        }
+    }
+    false
+}
+
 /// Check full text with runtime options.
 pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnostic> {
     let mut collector = PassCollector::new();
@@ -423,6 +459,7 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
         if abbreviations
             .iter()
             .any(|&(start, end)| start <= token.start && token.end <= end)
+            || is_bracketed_abbreviation_token(text, token)
         {
             continue;
         }

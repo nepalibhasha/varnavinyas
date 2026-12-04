@@ -1,5 +1,9 @@
 use std::collections::HashSet;
 
+use varnavinyas_kosha::kosha;
+use varnavinyas_kosha::part_of_speech::{
+    is_adjective, is_adverb, is_avyaya, is_conjunction, is_namayogi, is_pronoun, is_verb,
+};
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory};
@@ -15,6 +19,7 @@ use super::helpers::{
     normalize_joined_word, render_multiword_samasa, segment_multiword_samasa,
     split_compound_suffix, token_segments,
 };
+use super::personal_names::{is_personal_middle_name, is_personal_surname};
 
 pub(super) fn add_generalized_saishanik_comparison_split(
     text: &str,
@@ -302,6 +307,33 @@ pub(super) fn add_generalized_saishanik_jana_split(
     }
 }
 
+fn is_plausible_personal_given_name(left: &str, joined: &str) -> bool {
+    if left.chars().count() < 2
+        || TITLE_NAME_SPLIT_TOKENS.contains(&left)
+        || INSTITUTIONAL_NAME_TAILS.contains(&left)
+    {
+        return false;
+    }
+
+    let lex = kosha();
+    if let Some(entry) = lex.lookup(left) {
+        if is_conjunction(entry.pos)
+            || is_pronoun(entry.pos)
+            || is_verb(entry.pos)
+            || is_adverb(entry.pos)
+            || is_namayogi(entry.pos)
+            || is_avyaya(entry.pos)
+            || entry.pos.starts_with("उपसर्ग")
+        {
+            return false;
+        }
+    }
+
+    candidate_is_name_like(left)
+        || candidate_is_name_like(joined)
+        || lex.lookup(left).is_some_and(|e| is_adjective(e.pos))
+}
+
 pub(super) fn add_generalized_saishanik_middle_name_join(
     text: &str,
     tokens: &[AnalyzedToken],
@@ -330,10 +362,9 @@ pub(super) fn add_generalized_saishanik_middle_name_join(
         if text[lstart..rend].contains('\n') {
             continue;
         }
-        if !candidate_is_name_like(left)
-            || !candidate_is_name_like(middle)
-            || !candidate_is_name_like(&joined)
-            || !candidate_is_name_like(right)
+        if !is_personal_middle_name(middle)
+            || !is_personal_surname(right)
+            || !is_plausible_personal_given_name(left, &joined)
         {
             continue;
         }

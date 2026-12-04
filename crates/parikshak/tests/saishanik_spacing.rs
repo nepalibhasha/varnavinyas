@@ -77,15 +77,26 @@ fn saishanik_swarup_joins_cover_all_source_examples_and_guards() {
 #[test]
 fn saishanik_middle_name_joins_cover_attested_examples_and_guards() {
     for (incorrect, correction) in [
+        ("हर्क बहादुर बुढाथोकी", "हर्कबहादुर बुढाथोकी"),
+        ("श्याम प्रसाद भट्टराई", "श्यामप्रसाद भट्टराई"),
         ("लक्ष्मी नारायण चौधरी", "लक्ष्मीनारायण चौधरी"),
+        ("सुरेश राज पाण्डे", "सुरेशराज पाण्डे"),
+        ("राम कुमारी महतो", "रामकुमारी महतो"),
         ("लक्ष्मी प्रसाद देवकोटा", "लक्ष्मीप्रसाद देवकोटा"),
         ("लेख नाथ पौड्याल", "लेखनाथ पौड्याल"),
     ] {
         assert_has_rewrite(incorrect, incorrect, correction, "पदयोग (ञ)");
     }
 
-    for text in ["नेपाल सरकार विभाग", "लक्ष्मी\nप्रसाद देवकोटा"]
-    {
+    for text in [
+        "एक दिन दुई",
+        "एक छाक दुध",
+        "एक दिन दुई छाक",
+        "देव देवी मन्दिर",
+        "दरिद्र नारायण सेवा",
+        "नेपाल सरकार विभाग",
+        "लक्ष्मी\nप्रसाद देवकोटा",
+    ] {
         let diags = check_text(text);
         assert!(
             diags.iter().all(|d| !d.explanation.contains("पदयोग (ञ)")),

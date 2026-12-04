@@ -2476,3 +2476,77 @@ fn flagged_headword_and_known_stem_inflections_do_not_pass_as_clean() {
         );
     }
 }
+
+#[test]
+fn dvi_headword_and_non_verb_nu_nouns_stay_clean_while_verbal_tiryak_remains_active() {
+    for clean in [
+        "द्वीप",
+        "द्वीपको",
+        "द्वीपका",
+        "द्वीपमा",
+        "द्वीपसँग",
+        "द्वीपहरू",
+        "द्वीपसमूह",
+        "भानुमा",
+        "धेनुमा",
+        "नुमा",
+        "नुमाको",
+        "कानुले",
+        "आदिमनुले",
+        "मनुमा",
+        "अँगेनुमा",
+        "अचानुमा",
+        "एकोमा",
+    ] {
+        assert!(
+            check_word(clean).is_none(),
+            "Clean word/inflection {clean} must not be flagged, got: {:?}",
+            check_word(clean)
+        );
+    }
+
+    for (wrong, expected) in [
+        ("भएकोमा", "भएकामा"),
+        ("नभएकोमा", "नभएकामा"),
+        ("गर्नुले", "गर्नाले"),
+        ("गर्नुमा", "गर्नामा"),
+        ("नगर्नुले", "नगर्नाले"),
+        ("स्वीकार्नुमा", "स्वीकार्नामा"),
+        ("स्विकार्नुमा", "स्विकार्नामा"),
+        ("आइपुग्नुमा", "आइपुग्नामा"),
+        ("गरिएकोमा", "गरिएकामा"),
+        ("खाएकोले", "खाएकाले"),
+    ] {
+        let diag = check_word(wrong).unwrap_or_else(|| panic!("Expected tiryak for {wrong}"));
+        assert_eq!(diag.correction, expected, "{wrong}");
+    }
+
+    for (phrase, wrong, expected) in [
+        ("भएको मा", "भएको मा", "भएकामा"),
+        ("भानु मा", "भानु मा", "भानुमा"),
+        ("धेनु ले", "धेनु ले", "धेनुले"),
+        ("एक दिन दुई", "", ""),
+        ("एक छाक दुध", "", ""),
+    ] {
+        let diags = check_text(phrase);
+        assert!(
+            diags
+                .iter()
+                .all(|d| d.rule.code() != "PS-Saisanik-7(क)-तिर्यक्" || phrase == "भएको मा"),
+            "Non-verb phrase {phrase:?} must not trigger तिर्यक्, got: {diags:?}"
+        );
+        if wrong.is_empty() {
+            assert!(
+                diags.is_empty(),
+                "Phrase {phrase:?} must remain clean, got: {diags:?}"
+            );
+        } else {
+            assert!(
+                diags
+                    .iter()
+                    .any(|d| d.incorrect == wrong && d.correction == expected),
+                "Expected {wrong} -> {expected} for {phrase:?}, got: {diags:?}"
+            );
+        }
+    }
+}

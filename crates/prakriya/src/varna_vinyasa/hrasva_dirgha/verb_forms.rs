@@ -239,7 +239,7 @@ pub const SPEC_FINAL_I_VERB_DIRGHA: RuleSpec = RuleSpec {
 /// nouns/adverbs such as भइ, मिलाइ, पारि and लेखि retain their own meanings.
 pub fn rule_final_i_verb_dirgha(input: &str) -> Option<Prakriya> {
     let lex = kosha();
-    if lex.is_rule_protected(input) {
+    if lex.is_rule_protected(input) || varnavinyas_akshar::split_aksharas(input).len() < 2 {
         return None;
     }
     let output = if let Some(stem) = input.strip_suffix('ि') {

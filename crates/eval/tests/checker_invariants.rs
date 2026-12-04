@@ -8,7 +8,10 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::time::Instant;
-use varnavinyas_kosha::{Kosha, kosha, part_of_speech::is_noun};
+use varnavinyas_kosha::{
+    Kosha, kosha,
+    part_of_speech::{is_noun, is_verb},
+};
 use varnavinyas_parikshak::{DiagnosticKind, check_text, check_word};
 
 const INFLECTIONS: &[&str] = &["को", "का", "मा", "ले", "बाट", "सम्म", "हरू"];
@@ -455,6 +458,44 @@ fn reviewed_correction_pairs_propagate_across_inflections() {
     assert!(
         failures.is_empty(),
         "Reviewed correction pairs failed inflection propagation or idempotency: {failures:?}"
+    );
+}
+
+#[test]
+fn non_verb_nu_noun_headwords_never_trigger_tiryak() {
+    let lex = kosha();
+    let headwords = load_single_word_headwords();
+    let mut violations = Vec::new();
+    let mut checked = 0usize;
+
+    for &hw in &headwords {
+        if !hw.ends_with("नु") {
+            continue;
+        }
+        let Some(entry) = lex.lookup(hw) else {
+            continue;
+        };
+        if is_verb(entry.pos) || entry.pos.contains("टुक्का") {
+            continue;
+        }
+        for sfx in ["मा", "ले"] {
+            let form = format!("{hw}{sfx}");
+            checked += 1;
+            if let Some(diag) = check_word(&form) {
+                if diag.rule.code() == "PS-Saisanik-7(क)-तिर्यक्" {
+                    violations.push(format!("{form} -> {} ({})", diag.correction, entry.pos));
+                }
+            }
+        }
+    }
+
+    println!(
+        "\n[non_verb_nu_noun_headwords_never_trigger_tiryak] checked_forms={checked} violations={}",
+        violations.len()
+    );
+    assert!(
+        violations.is_empty(),
+        "Non-verb -नु headwords triggered tiryak: {violations:?}"
     );
 }
 

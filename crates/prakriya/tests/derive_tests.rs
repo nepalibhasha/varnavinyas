@@ -2205,3 +2205,49 @@ fn final_dirgha_endings_require_non_empty_stem_without_monosyllable_cycles() {
         );
     }
 }
+
+#[test]
+fn dvi_tri_hrasva_preserves_attested_headwords_and_fixes_misspellings() {
+    for clean in ["द्वीप", "द्वीपी", "द्वीपीय"] {
+        let p = derive(clean);
+        assert!(
+            p.is_correct,
+            "Attested headword {clean} must not be overwritten to द्विप-stem, got: {:?}",
+            p.steps
+        );
+    }
+
+    for (wrong, expected) in [
+        ("द्वीतीय", "द्वितीय"),
+        ("द्वीपक्षीय", "द्विपक्षीय"),
+        ("त्रीयोग", "त्रियोग"),
+    ] {
+        let p = derive(wrong);
+        assert_eq!(p.output, expected, "{wrong}");
+        assert!(
+            has_varna_niyam_code(&p, "3(क)(अ)-2"),
+            "Expected 3(क)(अ)-2 for {wrong}, got: {:?}",
+            p.steps
+        );
+    }
+}
+
+#[test]
+fn verb_final_i_dirgha_requires_at_least_two_aksharas() {
+    let p = derive("लि");
+    assert!(
+        p.is_correct,
+        "Single-akshara लि must not be rewritten to ली, got: {:?}",
+        p.steps
+    );
+
+    for (wrong, expected) in [("दिइ", "दिई"), ("नभइ", "नभई")] {
+        let p = derive(wrong);
+        assert_eq!(p.output, expected, "{wrong}");
+        assert!(
+            has_varna_niyam_code(&p, "PS-Saisanik-ह्रस्वदीर्घ-(ब)/(भ)"),
+            "Expected PS-Saisanik-ह्रस्वदीर्घ-(ब)/(भ) for {wrong}, got: {:?}",
+            p.steps
+        );
+    }
+}
