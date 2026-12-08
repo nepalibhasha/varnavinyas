@@ -169,3 +169,23 @@ test('inspector sandhi rows need matching reviewed compound members, not a spell
   assert.equal(sandhiSupportedByCompound({ left: 'सूर्या', right: 'उदय' }, compounds), false);
   assert.equal(sandhiSupportedByCompound(null, compounds), false);
 });
+
+test('abbreviation and bound-element citations resolve to their reference targets', () => {
+  const abbrTarget = getReferenceTargetForRule('3(क)-PS-Saisanik-(छ)', 'HrasvaDirgha');
+  assert.equal(abbrTarget.targetId, 'saishanik-abbreviations');
+  assert.match(
+    wrapRuleTooltip('ह्रस्व/दीर्घ स्वर नियम', 'HrasvaDirgha', { ruleCode: '3(क)-PS-Saisanik-(छ)' }),
+    /data-target="saishanik-abbreviations"/
+  );
+  assert.equal(
+    getReferenceTargetForRule('PS-Saisanik-ह्रस्वदीर्घ-(च)-अपवाद', 'HrasvaDirgha').targetId,
+    'ka-uu'
+  );
+  assert.equal(
+    getReferenceTargetForRule(
+      'शैक्षणिक व्याकरण पदयोग (घ): आधार तत्त्वसँग समास हुँदा बद्ध प्रकृतिका वा प्रत्ययवत् शब्दको अंश जोडेर लेखिन्छ ।',
+      'ShuddhaTable'
+    ).targetId,
+    'saishanik-padayog-gha-bound'
+  );
+});
