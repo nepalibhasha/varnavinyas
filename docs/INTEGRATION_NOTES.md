@@ -2,9 +2,9 @@
 
 ## Current release set
 
-Browser v0.1.8 and Python/CLI/iOS/Android v0.1.5 share one source commit.
-The [release notes](releases/native-v0.1.5.md) describe source-backed nasal
-spelling explanations and strict/editorial handling.
+Browser v0.1.9 and Python/CLI/iOS/Android v0.1.6 share one source commit.
+The [release notes](releases/native-v0.1.6.md) describe expanded `3(क)` verb
+and abbreviation rules, inflection cycle fixes, and strict/editorial handling.
 Existing checker calls, diagnostic fields, stable category codes, and defaults remain available.
 
 For reviewed spelling variants:

@@ -1,6 +1,6 @@
 # Offline Mobile Evaluation
 
-iOS and Android evaluation ZIPs in the v0.1.5 release set share the Python and CLI releases' source commit.
+iOS and Android evaluation ZIPs in the v0.1.6 release set share the Python and CLI releases' source commit.
 Before evaluating a package:
 
 1. Compare `source_commit` across the packages' `manifest.json` files.

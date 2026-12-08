@@ -88,13 +88,13 @@ Tags matching `python-artifact-v*` trigger
 `.github/workflows/release-python-artifact.yml`, which builds and uploads a
 wheel to GitHub Releases. This does not publish to PyPI.
 
-Version 0.1.5 preserves existing Python calls and improves dictionary-backed
-nasal spelling explanations. Reviewed forms such as संघीय, कांग्रेस, and संकेत
-remain errors in `academy-strict` and optional variants in `common-editorial`.
-Display variants separately from errors and keep them out of bulk correction.
-Selected `Ambiguous` suggestions still require individual review. See the
-[coordinated release notes](../../docs/releases/native-v0.1.5.md) and
-[Integration Notes](../../docs/INTEGRATION_NOTES.md).
+Version 0.1.6 preserves existing Python calls and adds expanded `3(क)` verb,
+abbreviation, and inflected-word checks with zero lexicon correction cycles. Reviewed forms
+such as संघीय, कांग्रेस, and संकेत remain errors in `academy-strict` and optional
+variants in `common-editorial`. Display variants separately from errors and keep
+them out of bulk correction. Selected `Ambiguous` suggestions still require individual
+review. See the [coordinated release notes](../../docs/releases/native-v0.1.6.md)
+and [Integration Notes](../../docs/INTEGRATION_NOTES.md).
 
 `shabda.classify()` retains the four-way best-effort `Origin` enum. For
 explanations, use the additive v0.1.2 API:
