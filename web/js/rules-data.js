@@ -596,7 +596,7 @@ export function getReferenceTargetForRule(ruleText, categoryCode) {
  * Resolve the best available reference summary for a rule citation.
  * Prefers a matched subsection summary, then falls back to the category summary.
  */
-export function getRuleSummary(ruleText, categoryCode, fallbackText = ruleText) {
+export function getRuleSummary(ruleText, categoryCode, fallbackText = ruleText, explanationText = '') {
   const cat = categoryCode || getCategoryForRule(ruleText);
   if (!cat) return null;
 
@@ -604,7 +604,14 @@ export function getRuleSummary(ruleText, categoryCode, fallbackText = ruleText) 
   if (!section) return null;
 
   const citedTarget = getReferenceTargetForRule(ruleText, cat);
-  const target = citedTarget?.targetId ? citedTarget : getReferenceTargetForRule(fallbackText, cat);
+  const explanationTarget = !citedTarget?.targetId && explanationText
+    ? getReferenceTargetForRule(explanationText, cat)
+    : null;
+  const target = citedTarget?.targetId
+    ? citedTarget
+    : explanationTarget?.targetId
+      ? explanationTarget
+      : getReferenceTargetForRule(fallbackText, cat);
   if (target?.targetId && Array.isArray(section.referenceTargets)) {
     const referenceTarget = section.referenceTargets.find((item) => item.id === target.targetId);
     if (referenceTarget?.summary) {
@@ -624,7 +631,14 @@ export function wrapRuleTooltip(ruleText, categoryCode, context = {}) {
   const cat = categoryCode || getCategoryForRule(citation) || getCategoryForRule(ruleText);
   const tooltip = (cat && RULE_TOOLTIPS[cat]) || getTooltipForRule(citation);
   const citedTarget = getReferenceTargetForRule(citation, cat);
-  const target = citedTarget?.targetId ? citedTarget : getReferenceTargetForRule(ruleText, cat);
+  const explanationTarget = !citedTarget?.targetId && context.explanation
+    ? getReferenceTargetForRule(context.explanation, cat)
+    : null;
+  const target = citedTarget?.targetId
+    ? citedTarget
+    : explanationTarget?.targetId
+      ? explanationTarget
+      : getReferenceTargetForRule(ruleText, cat);
   const targetAttr = target?.targetId
     ? ` data-target="${escapeHtml(target.targetId)}"`
     : "";

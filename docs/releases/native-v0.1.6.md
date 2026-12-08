@@ -11,7 +11,7 @@ evaluation harnesses, and shared diagnostic/origin fixtures.
   `आ-7`, `इ-8`), generalized `3(क)(आ)-2` medial suffix-family rules, `3(क)(उ)-1` `-ईय`/`-ईन` medial
   dirgha rules, `PS-Saisanik (छ)` joined/dotted abbreviation vowel normalization, `पदयोग (घ)`
   bound-element joins, expanded `samasa` entries across all 6 compound types, and `दूध`/`बूढो` overrides.
-- **Zero lexicon correction cycles**: unifies inflected-word checking over `AffixAnalysis` `StemSupport`
+- **No two-step cycles found in the full-lexicon audit**: unifies inflected-word checking over `AffixAnalysis` `StemSupport`
   provenance, closes `कामा`/double-vibhakti and short-stem dirgha loops, and keeps flagged stems
   propagating cleanly across inflections.
 - **False-positive fixes from dictionary audits**: preserves attested headwords (`द्वीप`, `राति`, `भरि`, `सुरो`/`सूरो`),

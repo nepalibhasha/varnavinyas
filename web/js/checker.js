@@ -241,7 +241,7 @@ function diagnosticGuidance(diag) {
   if (isHeuristicDiagnostic(diag)) {
     return "यो सन्दर्भअनुसार छान्ने सुझाव हो।";
   }
-  const summary = getRuleSummary(diag.rule_code || diag.rule, diag.category_code, diag.rule);
+  const summary = getRuleSummary(diag.rule_code || diag.rule, diag.category_code, diag.rule, diag.explanation);
   if (summary && normalizeCopy(summary) !== normalizeCopy(diag.explanation)) {
     return summary;
   }

@@ -188,4 +188,17 @@ test('abbreviation and bound-element citations resolve to their reference target
     ).targetId,
     'saishanik-padayog-gha-bound'
   );
+  const boundExplanation =
+    'शैक्षणिक व्याकरण पदयोग (घ): आधार तत्त्वसँग समास हुँदा बद्ध प्रकृतिका वा प्रत्ययवत् शब्दको अंश जोडेर लेखिन्छ ।';
+  assert.match(
+    wrapRuleTooltip('पदयोग/पदवियोग नियम', 'ShuddhaTable', {
+      ruleCode: '3(घ)',
+      explanation: boundExplanation,
+    }),
+    /data-target="saishanik-padayog-gha-bound"/
+  );
+  assert.match(
+    getRuleSummary('3(घ)', 'ShuddhaTable', 'पदयोग/पदवियोग नियम', boundExplanation),
+    /बद्ध, पूर्वक, मूलक, शील/
+  );
 });

@@ -89,7 +89,7 @@ Tags matching `python-artifact-v*` trigger
 wheel to GitHub Releases. This does not publish to PyPI.
 
 Version 0.1.6 preserves existing Python calls and adds expanded `3(क)` verb,
-abbreviation, and inflected-word checks with zero lexicon correction cycles. Reviewed forms
+abbreviation, and inflected-word checks with no two-step cycles found in the full-lexicon audit. Reviewed forms
 such as संघीय, कांग्रेस, and संकेत remain errors in `academy-strict` and optional
 variants in `common-editorial`. Display variants separately from errors and keep
 them out of bulk correction. Selected `Ambiguous` suggestions still require individual

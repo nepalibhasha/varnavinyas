@@ -14,7 +14,7 @@ for additive C binding details and consumer guidance.
   dirgha rules, and migrated 21 rule-backed Section 3 entries out of the correction table.
 - Added `PS-Saisanik (छ)` joined and dotted abbreviation vowel normalization (`3(क)-PS-Saisanik-(छ)`),
   `पदयोग (घ)` bound-element joins, and reviewed `दूध`/`बूढो` lexicon overrides.
-- Eliminated all 2-step correction cycles across the lexicon by unifying inflected-word
+- Found no two-step cycles in the full-lexicon audit after unifying inflected-word
   checking over `AffixAnalysis` `StemSupport` provenance and enforcing bare-to-inflected propagation.
 - Fixed false positives across audited text: protected `द्वीप` (`3(क)(अ)-2`), `राति`/`भरि`, and `सुरो`/`सूरो`;
   gated `PS-Saisanik-7(क)-तिर्यक्` on verbal stems (`भानुमा`, `धेनुमा`, `नुमा`); restricted `पदयोग (ञ)` joins to reviewed personal-name components (`एक दिन दुई`, `एक छाक दुध`); and preserved bracketed dictionary abbreviations (`[लि.]`) and inline list numbers.
