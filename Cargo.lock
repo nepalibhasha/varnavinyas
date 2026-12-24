@@ -2194,6 +2194,7 @@ version = "0.1.0"
 dependencies = [
  "criterion",
  "fst",
+ "rustc-hash",
  "serde",
  "thiserror 2.0.18",
  "toml 0.8.23",
@@ -2237,6 +2238,7 @@ name = "varnavinyas-parikshak"
 version = "0.1.0"
 dependencies = [
  "criterion",
+ "rustc-hash",
  "serde",
  "thiserror 2.0.18",
  "toml 0.8.23",

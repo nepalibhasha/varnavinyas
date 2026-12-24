@@ -41,9 +41,32 @@ const PS_FINAL_NGA_WITHOUT_GA_FORMS: &[&str] = &[
     "छ्याङ",
 ];
 
+const NON_TATSAM_PANCHHAM_PATTERNS: &[(&str, &str)] = &[
+    ("ण्ट", "न्ट"),
+    ("ण्ठ", "न्ठ"),
+    ("ण्ड", "न्ड"),
+    ("ण्ढ", "न्ढ"),
+    ("ण्ण", "न्न"),
+    ("ञ्च", "न्च"),
+    ("ञ्छ", "न्छ"),
+    ("ञ्ज", "न्ज"),
+    ("ञ्झ", "न्झ"),
+];
+
+fn has_panchham_trigger(input: &str) -> bool {
+    input.contains('ं')
+        || input.ends_with("ङ्ग")
+        || NON_TATSAM_PANCHHAM_PATTERNS
+            .iter()
+            .any(|&(wrong, _)| input.contains(wrong))
+}
+
 /// Academy 3(ख)(अ): panchham varna rules for तत्सम words.
 /// In तत्सम words, anusvara (ं) before stop consonants -> panchham varna.
 pub fn rule_panchham_varna(input: &str) -> Option<Prakriya> {
+    if !has_panchham_trigger(input) {
+        return None;
+    }
     if has_supported_non_tatsam_chandrabindu_variant(input) {
         return None;
     }
@@ -219,19 +242,7 @@ fn panchham_subrule_citation(next: char) -> &'static str {
 }
 
 fn normalize_non_tatsam_panchham(input: &str) -> Option<String> {
-    const PATTERNS: &[(&str, &str)] = &[
-        ("ण्ट", "न्ट"),
-        ("ण्ठ", "न्ठ"),
-        ("ण्ड", "न्ड"),
-        ("ण्ढ", "न्ढ"),
-        ("ण्ण", "न्न"),
-        ("ञ्च", "न्च"),
-        ("ञ्छ", "न्छ"),
-        ("ञ्ज", "न्ज"),
-        ("ञ्झ", "न्झ"),
-    ];
-
-    for &(wrong, right) in PATTERNS {
+    for &(wrong, right) in NON_TATSAM_PANCHHAM_PATTERNS {
         if !input.contains(wrong) {
             continue;
         }

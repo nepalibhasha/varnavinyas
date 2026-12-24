@@ -126,6 +126,9 @@ pub fn rule_medial_prefix_hrasva(input: &str) -> Option<Prakriya> {
         ("परी", "परि", "परि"),
     ];
 
+    if !PREFIX_PATTERNS.iter().any(|&(wrong, _, _)| input.starts_with(wrong)) {
+        return None;
+    }
     let lex = varnavinyas_kosha::kosha();
     if lex.contains(input) {
         return None;
@@ -178,6 +181,9 @@ pub fn rule_medial_suffix_hrasva(input: &str) -> Option<Prakriya> {
         ("ऊक", "उक"),
     ];
 
+    if !SUFFIX_PATTERNS.iter().any(|&(wrong, _)| input.ends_with(wrong)) {
+        return None;
+    }
     let lex = varnavinyas_kosha::kosha();
     if lex.contains(input) || lex.lookup(input).is_some() {
         return None;
@@ -210,6 +216,9 @@ pub fn rule_medial_suffix_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_medial_derived_name_hrasva(input: &str) -> Option<Prakriya> {
+    if !input.contains(['ी', 'ू', 'ई', 'ऊ']) {
+        return None;
+    }
     let lex = varnavinyas_kosha::kosha();
     if lex.contains(input) {
         return None;
@@ -239,6 +248,9 @@ pub fn rule_medial_derived_name_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_medial_underived_name_hrasva(input: &str) -> Option<Prakriya> {
+    if !input.contains(['ी', 'ू', 'ई', 'ऊ']) {
+        return None;
+    }
     let lex = varnavinyas_kosha::kosha();
     if lex.contains(input) {
         return None;
@@ -268,6 +280,9 @@ pub fn rule_medial_underived_name_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_medial_aagantuk_name_hrasva(input: &str) -> Option<Prakriya> {
+    if !input.contains(['ी', 'ू', 'ई', 'ऊ']) {
+        return None;
+    }
     let lex = varnavinyas_kosha::kosha();
     // Do not replace an existing lexical sense using the origin of a different
     // word (for example Sanskrit adjective कालीन versus loanword noun कालिन).
@@ -301,11 +316,11 @@ pub fn rule_medial_aagantuk_name_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_medial_adjective_hrasva(input: &str) -> Option<Prakriya> {
-    let lex = varnavinyas_kosha::kosha();
-    if lex.contains(input) {
+    if !input.contains(['ी', 'ू', 'ई', 'ऊ']) || input.contains("हरू") {
         return None;
     }
-    if input.contains("हरू") {
+    let lex = varnavinyas_kosha::kosha();
+    if lex.contains(input) {
         return None;
     }
 
@@ -329,6 +344,9 @@ pub fn rule_medial_adjective_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_medial_avyaya_hrasva(input: &str) -> Option<Prakriya> {
+    if !input.contains(['ी', 'ू', 'ई', 'ऊ']) {
+        return None;
+    }
     let lex = varnavinyas_kosha::kosha();
     if lex.contains(input) {
         return None;
@@ -357,6 +375,9 @@ pub fn rule_medial_avyaya_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_medial_onomatopoeic_hrasva(input: &str) -> Option<Prakriya> {
+    if !input.contains(['ी', 'ू', 'ई', 'ऊ']) {
+        return None;
+    }
     let lex = varnavinyas_kosha::kosha();
     if lex.contains(input) {
         return None;

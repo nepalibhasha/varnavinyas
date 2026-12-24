@@ -12,6 +12,7 @@ test-seam = []
 [dependencies]
 varnavinyas-akshar = { workspace = true }
 fst = { workspace = true }
+rustc-hash = { workspace = true }
 thiserror = { workspace = true }
 varnavinyas-types = { workspace = true }
 

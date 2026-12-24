@@ -1,4 +1,6 @@
-use std::collections::HashSet;
+use std::sync::LazyLock;
+
+use rustc_hash::FxHashSet;
 
 use varnavinyas_kosha::kosha;
 use varnavinyas_kosha::part_of_speech::{
@@ -7,32 +9,99 @@ use varnavinyas_kosha::part_of_speech::{
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory};
-use crate::tokenizer::AnalyzedToken;
 
 use super::super::arbitration::overlaps_existing_span;
-use super::super::common::{is_devanagari_word, is_numeric_segment, is_word_boundary};
+use super::super::common::is_word_boundary;
 use super::helpers::{
     BOUND_ELEMENT_JOIN_RIGHT_TOKENS, COMPARISON_SPLIT_TOKENS, EKARTHI_JOIN_RIGHT_TOKENS,
-    INSTITUTIONAL_NAME_TAILS, MULTIWORD_SAMASA_FINAL_TOKENS, NAMIK_KRIYA_SPLIT_TOKENS,
-    TITLE_NAME_SPLIT_TOKENS, candidate_is_authoritative_headword, candidate_is_name_like,
-    candidate_is_supported, has_outer_case_marker, has_same_rewrite, has_whitespace_gap,
+    INSTITUTIONAL_NAME_TAILS, MULTIWORD_SAMASA_FINAL_TOKENS, NAMIK_KRIYA_SPLIT_TOKENS, SegInfo,
+    TITLE_NAME_SPLIT_TOKENS, VIBHAKTI_TOKENS, candidate_is_authoritative_headword,
+    candidate_is_name_like, candidate_is_supported, has_outer_case_marker, has_same_rewrite,
     normalize_joined_word, render_multiword_samasa, segment_multiword_samasa,
-    split_compound_suffix, token_segments,
+    split_compound_suffix,
 };
 use super::personal_names::{is_personal_middle_name, is_personal_surname};
 
+struct TailIndex {
+    tails: Vec<&'static str>,
+    last_byte: [bool; 256],
+}
+
+impl TailIndex {
+    fn new(iter: impl IntoIterator<Item = &'static str>) -> Self {
+        let mut set = FxHashSet::default();
+        let mut last_byte = [false; 256];
+        let mut tails = Vec::new();
+        for tail in iter {
+            if set.insert(tail) {
+                if let Some(&b) = tail.as_bytes().last() {
+                    last_byte[b as usize] = true;
+                }
+                tails.push(tail);
+            }
+        }
+        Self { tails, last_byte }
+    }
+
+    #[inline]
+    fn matches(&self, token: &str) -> bool {
+        for trailing in std::iter::once("").chain(VIBHAKTI_TOKENS.iter().copied()) {
+            let Some(core) = token.strip_suffix(trailing) else {
+                continue;
+            };
+            let Some(&b) = core.as_bytes().last() else {
+                continue;
+            };
+            if !self.last_byte[b as usize] {
+                continue;
+            }
+            if self.tails.iter().any(|&tail| core.ends_with(tail)) {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+static INSTITUTIONAL_TAILS: LazyLock<TailIndex> = LazyLock::new(|| {
+    TailIndex::new(
+        super::super::institutional_phrases::phrases()
+            .iter()
+            .map(|p| p.right),
+    )
+});
+
+static TITLE_NAME_TAILS: LazyLock<TailIndex> = LazyLock::new(|| {
+    TailIndex::new(
+        crate::checker::title_name_phrases::phrases()
+            .iter()
+            .map(|p| p.right)
+            .chain(TITLE_NAME_SPLIT_TOKENS.iter().copied()),
+    )
+});
+
+#[inline]
+fn has_any_tail(token: &str, tails: &TailIndex) -> bool {
+    tails.matches(token)
+}
+
 pub(super) fn add_generalized_saishanik_comparison_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    for (token, start, end) in token_segments(text, tokens) {
-        if !is_devanagari_word(token) || is_numeric_segment(token) {
+    for seg_info in segments {
+        if !seg_info.is_deva || seg_info.is_num {
             continue;
         }
-        if token.ends_with("जबरजस्ती") || token.ends_with("जबर्जस्ती")
-        {
+        let token = seg_info.text;
+        if !matches!(token.chars().next_back(), Some('ो' | 'ा' | 'ी' | 'ै')) {
+            continue;
+        }
+        let start = seg_info.start;
+        let end = seg_info.end;
+        if token.ends_with("जबरजस्ती") || token.ends_with("जबर्जस्ती") {
             continue;
         }
 
@@ -83,22 +152,21 @@ pub(super) fn add_generalized_saishanik_comparison_split(
 
 pub(super) fn add_generalized_saishanik_swarup_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let segments = token_segments(text, tokens).collect::<Vec<_>>();
-
     for pair in segments.windows(2) {
-        let (left, lstart, _) = pair[0];
-        let (right, _, rend) = pair[1];
-        if !has_whitespace_gap(text, pair[0], pair[1]) {
-            continue;
-        }
-        if !is_devanagari_word(left) || !is_devanagari_word(right) || is_numeric_segment(left) {
-            continue;
-        }
-        if right != "स्वरूप" {
+        let left_seg = pair[0];
+        let right_seg = pair[1];
+        let left = left_seg.text;
+        let right = right_seg.text;
+        if right != "स्वरूप"
+            || !left_seg.gap_ws_after
+            || !left_seg.is_deva
+            || !right_seg.is_deva
+            || left_seg.is_num
+        {
             continue;
         }
 
@@ -106,7 +174,7 @@ pub(super) fn add_generalized_saishanik_swarup_join(
             continue;
         };
         let correction = format!("{normalized_left}स्वरूप");
-        let span = (lstart, rend);
+        let span = (left_seg.start, right_seg.end);
         if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
             continue;
         }
@@ -142,13 +210,22 @@ pub(super) fn add_generalized_saishanik_swarup_join(
 
 pub(super) fn add_generalized_saishanik_namik_kriya_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     let lex = varnavinyas_kosha::kosha();
-    for (token, start, end) in token_segments(text, tokens) {
-        if !is_devanagari_word(token) || is_numeric_segment(token) {
+    for seg_info in segments {
+        if !seg_info.is_deva || seg_info.is_num {
+            continue;
+        }
+        let token = seg_info.text;
+        let start = seg_info.start;
+        let end = seg_info.end;
+        if !NAMIK_KRIYA_SPLIT_TOKENS
+            .iter()
+            .any(|suffix| token.ends_with(suffix))
+        {
             continue;
         }
         if lex.lookup(token).is_some_and(|e| e.pos.contains("क्रिया")) {
@@ -203,14 +280,17 @@ pub(super) fn add_generalized_saishanik_namik_kriya_split(
 
 pub(super) fn add_generalized_saishanik_gari_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    for (token, start, end) in token_segments(text, tokens) {
-        if !is_devanagari_word(token) || is_numeric_segment(token) {
+    for seg_info in segments {
+        if !seg_info.is_deva || seg_info.is_num {
             continue;
         }
+        let token = seg_info.text;
+        let start = seg_info.start;
+        let end = seg_info.end;
 
         let Some(left) = token.strip_suffix("गरी") else {
             continue;
@@ -256,22 +336,22 @@ pub(super) fn add_generalized_saishanik_gari_split(
 
 pub(super) fn add_generalized_saishanik_jana_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    for (token, start, end) in token_segments(text, tokens) {
-        if !is_devanagari_word(token) || is_numeric_segment(token) {
+    for seg_info in segments {
+        if !seg_info.is_deva || seg_info.is_num {
             continue;
         }
-        if candidate_is_authoritative_headword(token) {
-            continue;
-        }
+        let token = seg_info.text;
+        let start = seg_info.start;
+        let end = seg_info.end;
 
         let Some(left) = token.strip_suffix("जना") else {
             continue;
         };
-        if left.is_empty() {
+        if left.is_empty() || candidate_is_authoritative_headword(token) {
             continue;
         }
         let normalized_left = normalize_joined_word(left).unwrap_or_else(|| left.to_string());
@@ -336,36 +416,35 @@ fn is_plausible_personal_given_name(left: &str, joined: &str) -> bool {
 
 pub(super) fn add_generalized_saishanik_middle_name_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let segments = token_segments(text, tokens).collect::<Vec<_>>();
-
     for triple in segments.windows(3) {
-        let (left, lstart, _) = triple[0];
-        let (middle, _, _) = triple[1];
-        let (right, _, rend) = triple[2];
-        if !has_whitespace_gap(text, triple[0], triple[1])
-            || !has_whitespace_gap(text, triple[1], triple[2])
+        let left_seg = triple[0];
+        let mid_seg = triple[1];
+        let right_seg = triple[2];
+        let left = left_seg.text;
+        let middle = mid_seg.text;
+        let right = right_seg.text;
+        if !left_seg.gap_ws_after
+            || !mid_seg.gap_ws_after
+            || left_seg.gap_nl_after
+            || mid_seg.gap_nl_after
+            || !left_seg.is_deva
+            || !mid_seg.is_deva
+            || !right_seg.is_deva
+            || left_seg.is_num
+            || mid_seg.is_num
+            || right_seg.is_num
         {
             continue;
         }
-        if !is_devanagari_word(left) || !is_devanagari_word(middle) || !is_devanagari_word(right) {
+        if !is_personal_middle_name(middle) || !is_personal_surname(right) {
             continue;
         }
-        if is_numeric_segment(left) || is_numeric_segment(middle) || is_numeric_segment(right) {
-            continue;
-        }
-
         let joined = format!("{left}{middle}");
-        if text[lstart..rend].contains('\n') {
-            continue;
-        }
-        if !is_personal_middle_name(middle)
-            || !is_personal_surname(right)
-            || !is_plausible_personal_given_name(left, &joined)
-        {
+        if !is_plausible_personal_given_name(left, &joined) {
             continue;
         }
         if TITLE_NAME_SPLIT_TOKENS.contains(&right)
@@ -376,7 +455,7 @@ pub(super) fn add_generalized_saishanik_middle_name_join(
         }
 
         let correction = format!("{joined} {right}");
-        let span = (lstart, rend);
+        let span = (left_seg.start, right_seg.end);
         if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
             continue;
         }
@@ -408,25 +487,24 @@ pub(super) fn add_generalized_saishanik_middle_name_join(
 
 pub(super) fn add_generalized_saishanik_ekarthi_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let segments = token_segments(text, tokens).collect::<Vec<_>>();
-
     for pair in segments.windows(2) {
-        let (left, lstart, _) = pair[0];
-        let (right, _, rend) = pair[1];
-        if !has_whitespace_gap(text, pair[0], pair[1]) {
-            continue;
-        }
-        if !is_devanagari_word(left) || !is_devanagari_word(right) || is_numeric_segment(left) {
+        let left_seg = pair[0];
+        let right_seg = pair[1];
+        let left = left_seg.text;
+        let right = right_seg.text;
+        if !left_seg.gap_ws_after
+            || left_seg.gap_nl_after
+            || !left_seg.is_deva
+            || !right_seg.is_deva
+            || left_seg.is_num
+        {
             continue;
         }
         if !EKARTHI_JOIN_RIGHT_TOKENS.contains(&right) {
-            continue;
-        }
-        if text[lstart..rend].contains('\n') {
             continue;
         }
 
@@ -438,7 +516,7 @@ pub(super) fn add_generalized_saishanik_ekarthi_join(
             continue;
         }
 
-        let span = (lstart, rend);
+        let span = (left_seg.start, right_seg.end);
         if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
             continue;
         }
@@ -467,19 +545,21 @@ pub(super) fn add_generalized_saishanik_ekarthi_join(
 
 pub(super) fn add_generalized_saishanik_bound_element_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let segments = token_segments(text, tokens).collect::<Vec<_>>();
-
     for pair in segments.windows(2) {
-        let (left, lstart, _) = pair[0];
-        let (right, _, rend) = pair[1];
-        if !has_whitespace_gap(text, pair[0], pair[1]) || text[lstart..rend].contains('\n') {
-            continue;
-        }
-        if !is_devanagari_word(left) || !is_devanagari_word(right) || is_numeric_segment(left) {
+        let left_seg = pair[0];
+        let right_seg = pair[1];
+        let left = left_seg.text;
+        let right = right_seg.text;
+        if !left_seg.gap_ws_after
+            || left_seg.gap_nl_after
+            || !left_seg.is_deva
+            || !right_seg.is_deva
+            || left_seg.is_num
+        {
             continue;
         }
         if !BOUND_ELEMENT_JOIN_RIGHT_TOKENS.contains(&right) {
@@ -497,7 +577,7 @@ pub(super) fn add_generalized_saishanik_bound_element_join(
             continue;
         }
 
-        let span = (lstart, rend);
+        let span = (left_seg.start, right_seg.end);
         if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
             continue;
         }
@@ -526,12 +606,18 @@ pub(super) fn add_generalized_saishanik_bound_element_join(
 
 pub(super) fn add_generalized_saishanik_institutional_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    for (token, start, end) in token_segments(text, tokens) {
-        if !is_devanagari_word(token) || is_numeric_segment(token) {
+    for seg_info in segments {
+        if !seg_info.is_deva || seg_info.is_num {
+            continue;
+        }
+        let token = seg_info.text;
+        let start = seg_info.start;
+        let end = seg_info.end;
+        if !has_any_tail(token, &INSTITUTIONAL_TAILS) {
             continue;
         }
 
@@ -579,7 +665,7 @@ fn push_title_name_split(
     span: (usize, usize),
     left: &str,
     right: &str,
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> bool {
     let correction = format!("{left} {right}");
@@ -611,19 +697,23 @@ fn push_title_name_split(
 
 pub(super) fn add_generalized_saishanik_title_name_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     let lex = varnavinyas_kosha::kosha();
-    'tokens: for (token, start, end) in token_segments(text, tokens) {
-        if !is_devanagari_word(token) || is_numeric_segment(token) {
+    'tokens: for seg_info in segments {
+        if !seg_info.is_deva || seg_info.is_num {
             continue;
         }
-        if lex
-            .lookup(token)
-            .is_some_and(|e| !varnavinyas_kosha::part_of_speech::is_noun(e.pos))
-        {
+        let token = seg_info.text;
+        let start = seg_info.start;
+        let end = seg_info.end;
+        if !has_any_tail(token, &TITLE_NAME_TAILS) {
+            continue;
+        }
+        let token_entry = lex.lookup(token);
+        if token_entry.is_some_and(|e| !varnavinyas_kosha::part_of_speech::is_noun(e.pos)) {
             continue;
         }
 
@@ -640,7 +730,7 @@ pub(super) fn add_generalized_saishanik_title_name_split(
             }
         }
 
-        if lex.lookup(token).is_some() {
+        if token_entry.is_some() {
             continue;
         }
 
@@ -671,14 +761,17 @@ pub(super) fn add_generalized_saishanik_title_name_split(
 
 pub(super) fn add_generalized_saishanik_multiword_samasa_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    for (token, start, end) in token_segments(text, tokens) {
-        if !is_devanagari_word(token) || is_numeric_segment(token) {
+    for seg_info in segments {
+        if !seg_info.is_deva || seg_info.is_num {
             continue;
         }
+        let token = seg_info.text;
+        let start = seg_info.start;
+        let end = seg_info.end;
 
         let Some(parts) = segment_multiword_samasa(token, 4) else {
             continue;

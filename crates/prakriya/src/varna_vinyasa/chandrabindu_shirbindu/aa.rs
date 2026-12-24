@@ -27,20 +27,40 @@ pub const SPEC_CHANDRABINDU: RuleSpec = RuleSpec {
 // - 3(ख)(आ)-3 ...दा/...दै forms
 // - 3(ख)(आ)-4 ...छ/...थ forms after dvisvara stems
 // -----------------------------------------------------------------------------
+fn has_chandrabindu_trigger(input: &str) -> bool {
+    input.contains('ं')
+        || input.contains('ँ')
+        || input.contains("ाउदा")
+        || input.contains("ाउदै")
+        || input.contains("िउदा")
+        || input.contains("िउदै")
+        || input.contains("ाउछ")
+        || input.contains("ाउथ")
+        || input.contains("िउछ")
+        || input.contains("िउथ")
+}
+
 pub fn rule_chandrabindu(input: &str) -> Option<Prakriya> {
-    if let Some(output) = supported_non_tatsam_chandrabindu_form(input) {
-        return Some(Prakriya::corrected(
-            input,
-            &output,
-            vec![Step::new(
-                Rule::VarnaVinyasNiyam("3(ख)(आ)-lex"),
-                "शब्दकोशीय रूपमा चन्द्रबिन्दु (ँ) प्रयोग हुन्छ",
+    if !has_chandrabindu_trigger(input) {
+        return None;
+    }
+    let lex = kosha();
+    let is_protected = lex.is_rule_protected(input);
+    if !is_protected {
+        if let Some(output) = supported_non_tatsam_chandrabindu_form(input, lex) {
+            return Some(Prakriya::corrected(
                 input,
                 &output,
-            )],
-        ));
+                vec![Step::new(
+                    Rule::VarnaVinyasNiyam("3(ख)(आ)-lex"),
+                    "शब्दकोशीय रूपमा चन्द्रबिन्दु (ँ) प्रयोग हुन्छ",
+                    input,
+                    &output,
+                )],
+            ));
+        }
     }
-    if rule_protected_form(input) {
+    if is_protected {
         return None;
     }
 
@@ -49,6 +69,9 @@ pub fn rule_chandrabindu(input: &str) -> Option<Prakriya> {
     if let Some(analysis) = best_analysis(input) {
         if !analysis.suffixes.is_empty() && analysis.prefixes.is_empty() {
             if let Some(suffix) = input.strip_prefix(&analysis.stem) {
+                if !has_chandrabindu_trigger(&analysis.stem) {
+                    return None;
+                }
                 return rule_chandrabindu(&analysis.stem).map(|p| {
                     let output = format!("{}{suffix}", p.output);
                     let mut steps = p.steps;
@@ -234,45 +257,46 @@ pub fn rule_chandrabindu(input: &str) -> Option<Prakriya> {
     None
 }
 
-fn rule_protected_form(word: &str) -> bool {
-    kosha().is_rule_protected(word)
-}
-
-fn supported_non_tatsam_chandrabindu_form(input: &str) -> Option<String> {
-    if !input.contains('ं') || kosha().is_rule_protected(input) {
+fn supported_non_tatsam_chandrabindu_form(
+    input: &str,
+    lex: &varnavinyas_kosha::Kosha,
+) -> Option<String> {
+    if !input.contains('ं') {
         return None;
     }
 
-    let lex = kosha();
-    let chars: Vec<char> = input.chars().collect();
+    let mut candidate = String::with_capacity(input.len());
+    let anusvara_len = 'ं'.len_utf8();
 
-    for i in 0..chars.len() {
-        if chars[i] != 'ं' {
+    for (byte_pos, ch) in input.char_indices() {
+        if ch != 'ं' {
             continue;
         }
 
-        let mut candidate_chars = chars.clone();
-        candidate_chars[i] = 'ँ';
-        let candidate: String = candidate_chars.into_iter().collect();
+        let after = &input[byte_pos + anusvara_len..];
+        candidate.clear();
+        candidate.push_str(&input[..byte_pos]);
+        candidate.push('ँ');
+        candidate.push_str(after);
+
         if chandrabindu_subrule_for(&candidate) != "3(ख)(आ)-1" {
             continue;
         }
+        let Some(entry) = lex.lookup(&candidate) else {
+            continue;
+        };
         let decision = classify_with_provenance(&candidate);
-
         if matches!(decision.origin, Origin::Tatsam) {
             continue;
         }
 
-        let Some(entry) = lex.lookup(&candidate) else {
-            continue;
-        };
         let pos = entry.pos;
         if lex.is_correction_target(&candidate)
             && (is_avyaya(pos)
                 || is_adverb(pos)
                 || is_namayogi(pos)
                 || ((is_noun(pos) || is_adjective(pos))
-                    && chars.get(i + 1).copied().is_some_and(is_stop_consonant)))
+                    && after.chars().next().is_some_and(is_stop_consonant)))
         {
             return Some(candidate);
         }

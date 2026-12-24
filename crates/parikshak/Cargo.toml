@@ -21,6 +21,7 @@ varnavinyas-prakriya = { workspace = true }
 varnavinyas-lekhya = { workspace = true }
 varnavinyas-vyakaran = { workspace = true, features = ["verb-evidence"] }
 varnavinyas-samasa = { workspace = true, optional = true }
+rustc-hash = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 

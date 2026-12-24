@@ -6,7 +6,7 @@ static DERIVATIVES: LazyLock<Vec<&'static str>> = LazyLock::new(|| parse_invento
 pub(super) const EXPLANATION: &str = "'ई' प्रत्यय अन्त्यमा आउने शब्दहरू दीर्घ हुन्छन्";
 
 pub(super) fn is_reviewed_derivative(word: &str) -> bool {
-    DERIVATIVES.contains(&word)
+    DERIVATIVES.binary_search(&word).is_ok()
 }
 
 fn parse_inventory(data: &str) -> Vec<&str> {
@@ -26,6 +26,7 @@ fn parse_inventory(data: &str) -> Vec<&str> {
         );
         outputs.push(output);
     }
+    outputs.sort_unstable();
     outputs
 }
 

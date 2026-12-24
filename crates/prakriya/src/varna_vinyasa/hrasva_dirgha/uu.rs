@@ -126,8 +126,11 @@ pub fn rule_final_ii_suffix_dirgha(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_final_vati_vi_dirgha(input: &str) -> Option<Prakriya> {
+    if !input.ends_with("वति") && !input.ends_with("ावि") && !input.ends_with("स्वि") {
+        return None;
+    }
     let origin = classify(input);
-    if matches!(origin, Origin::Tatsam) || !input.ends_with('ि') {
+    if matches!(origin, Origin::Tatsam) {
         return None;
     }
     if final_classes::ps_final_dirgha_exception_for_hrasva(input).is_some() {
@@ -196,6 +199,9 @@ pub fn rule_final_adjective_dirgha(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
+    if !matches!(input.chars().next_back(), Some('ि' | 'इ' | 'ु')) {
+        return None;
+    }
     if rule_reviewed_final_dirgha(input).is_some() {
         return None;
     }
@@ -237,7 +243,6 @@ pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
 
     let last = *chars.last().unwrap();
 
-    static DIRGHA_II_ENDINGS: &[&str] = &["नी", "डी", "सानी"];
     static HRASVA_NI_COMPOUND_TAILS: &[&str] = &["अनि", "पनि", "मुनि", "बर्सेनि"];
     static HRASVA_FINAL_I_EXCEPTIONS: &[&str] = &[
         "अगाडि",
@@ -258,7 +263,6 @@ pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
         "नाति",
         "तापनि",
     ];
-    static DIRGHA_II_WORDS: &[&str] = &["तली"];
 
     if last == 'ि' {
         if HRASVA_FINAL_I_EXCEPTIONS.contains(&input) {
@@ -354,7 +358,7 @@ pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
         }
 
         let char_count = chars.len();
-        if (2..=4).contains(&char_count) && varnavinyas_akshar::split_aksharas(input).len() >= 2 {
+        if (2..=4).contains(&char_count) && varnavinyas_akshar::has_at_least_n_aksharas(input, 2) {
             let penult = chars[char_count - 2];
             let stem = input.strip_suffix('ि').unwrap_or(input);
             let verb_supported = [format!("{stem}नु"), format!("{stem}्नु")].iter().any(|verb| {
@@ -379,9 +383,8 @@ pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
             }
         }
 
-        for ending in DIRGHA_II_ENDINGS {
-            let hrasva_ending = ending.replace('ी', "ि");
-            if input.len() > hrasva_ending.len() && input.ends_with(&hrasva_ending) {
+        for &(hrasva_ending, ending) in &[("नि", "नी"), ("डि", "डी"), ("सानि", "सानी")] {
+            if input.len() > hrasva_ending.len() && input.ends_with(hrasva_ending) {
                 if hrasva_ending == "नि"
                     && has_exact_headword_left_compound_tail(input, HRASVA_NI_COMPOUND_TAILS)
                 {
@@ -401,8 +404,7 @@ pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
             }
         }
 
-        for &correct_word in DIRGHA_II_WORDS {
-            let hrasva_form = correct_word.replace('ी', "ि");
+        for &(hrasva_form, correct_word) in &[("तलि", "तली")] {
             if input == hrasva_form {
                 return Some(Prakriya::corrected(
                     input,
@@ -460,27 +462,21 @@ pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
 }
 
 pub fn kosha_backed_dirgha_correction(input: &str) -> Option<Prakriya> {
+    let last = input.chars().next_back()?;
+    if !matches!(last, 'ि' | 'ु') {
+        return None;
+    }
     let origin = classify(input);
     if matches!(origin, Origin::Tatsam) {
         return None;
     }
 
     let chars: Vec<char> = input.chars().collect();
-    if chars.is_empty() {
-        return None;
-    }
-
-    let last = *chars.last().unwrap();
-
     if last == 'ि' {
         return kosha_backed_dirgha_impl(input, &chars, 'ि', 'ी', "ई");
     }
 
-    if last == 'ु' {
-        return kosha_backed_dirgha_impl(input, &chars, 'ु', 'ू', "ऊ");
-    }
-
-    None
+    kosha_backed_dirgha_impl(input, &chars, 'ु', 'ू', "ऊ")
 }
 
 fn kosha_backed_dirgha_impl(

@@ -89,35 +89,37 @@ const STRIP_SUFFIXES: &[&str] = &[
     "मा",
 ];
 
-fn suffix_rest_candidates<'a>(word: &'a str, suffix: &str) -> Vec<&'a str> {
-    let mut candidates = Vec::new();
-    let word_len = word.chars().count();
-    let suffix_len = suffix.chars().count();
+fn suffix_rest_candidates<'a>(word: &'a str, suffix: &str) -> [Option<&'a str>; 2] {
+    let mut out = [None; 2];
+    let mut len = 0usize;
 
     if let Some(stem) = word.strip_suffix(suffix) {
         if !stem.is_empty() {
-            candidates.push(stem);
+            out[len] = Some(stem);
+            len += 1;
         }
     }
 
     let mut suffix_chars = suffix.chars();
     let Some(onset) = suffix_chars.next() else {
-        return candidates;
+        return out;
     };
     let tail = suffix_chars.as_str();
     if tail.is_empty() {
-        return candidates;
+        return out;
     }
 
-    if word_len > suffix_len {
-        if let Some(stem) = word.strip_suffix(tail) {
-            if !stem.is_empty() && stem.ends_with(onset) && !candidates.contains(&stem) {
-                candidates.push(stem);
-            }
+    if let Some(stem) = word.strip_suffix(tail) {
+        if !stem.is_empty()
+            && stem.ends_with(onset)
+            && out[0] != Some(stem)
+            && word.chars().count() > suffix.chars().count()
+        {
+            out[len] = Some(stem);
         }
     }
 
-    candidates
+    out
 }
 
 /// provenance र confidence सहित वर्गीकरण।
@@ -161,7 +163,7 @@ pub fn classify_with_provenance(word: &str) -> OriginDecision {
     // 2b. Suffix-stripped kosha lookup — विभक्ति/बहुवचन रूपलाई stem मा घटाएर हेर्ने।
     // उदाहरण: "संस्कृतमा" → "संस्कृत" ([सं.] → Tatsam), confidence थोरै कम।
     for suffix in STRIP_SUFFIXES {
-        for stem in suffix_rest_candidates(word, suffix) {
+        for stem in suffix_rest_candidates(word, suffix).into_iter().flatten() {
             // कम्तिमा २ अक्षर नभए stem ग्राह्य छैन
             if stem.chars().count() > 1 {
                 if let Some(tag) = kosha.origin_of(stem) {
@@ -197,20 +199,18 @@ pub fn classify_with_provenance(word: &str) -> OriginDecision {
 }
 
 fn classify_heuristic(word: &str) -> Origin {
-    let chars: Vec<char> = word.chars().collect();
-
     // आगन्तुक संकेत: विदेशी व्यञ्जन समूह, नुक्ता रूप
-    if has_aagantuk_markers(&chars) {
+    if has_aagantuk_markers(word) {
         return Origin::Aagantuk;
     }
 
     // तत्सम संकेत: ऋ, ष, क्ष, ज्ञ, विसर्ग, विशेष संयुक्ताक्षर
-    if has_tatsam_markers(word, &chars) {
+    if has_tatsam_markers(word) {
         return Origin::Tatsam;
     }
 
     // तद्भव ढाँचा: सरल ध्वनि-रूपान्तरण
-    if has_tadbhav_markers(word, &chars) {
+    if has_tadbhav_markers(word) {
         return Origin::Tadbhav;
     }
 
@@ -218,45 +218,25 @@ fn classify_heuristic(word: &str) -> Origin {
     Origin::Deshaj
 }
 
-fn has_aagantuk_markers(chars: &[char]) -> bool {
-    // नुक्ता रूप (क़ ख़ ग़ ज़ ड़ ढ़ फ़)
-    for c in chars {
-        if matches!(
-            c,
-            '\u{0958}'..='\u{095F}' // precomposed नुक्ता व्यञ्जन
-        ) {
+fn has_aagantuk_markers(word: &str) -> bool {
+    let mut saw_any = false;
+    for c in word.chars() {
+        // प्रीकम्पोज्ड नुक्ता रूप (क़ ख़ ग़ ज़ ड़ ढ़ फ़) वा व्यञ्जनपछि आउने ़ (नुक्ता)
+        if matches!(c, '\u{0958}'..='\u{095F}') || (saw_any && c == '\u{093C}') {
             return true;
         }
+        saw_any = true;
     }
-
-    // combining नुक्ता चिह्न जाँच्ने
-    for window in chars.windows(2) {
-        if window[1] == '\u{093C}' {
-            // व्यञ्जनपछि आउने ़ (नुक्ता)
-            return true;
-        }
-    }
-
     false
 }
 
-fn has_tatsam_markers(word: &str, chars: &[char]) -> bool {
-    // प्रत्यक्ष तत्सम स्वर: ऋ
-    if chars.contains(&'ऋ') || chars.contains(&'ृ') {
+fn has_tatsam_markers(word: &str) -> bool {
+    // प्रत्यक्ष तत्सम स्वर (ऋ/ृ), मूर्धन्य सिबिलेन्ट (ष), विसर्ग (ः)
+    if word.contains(['ऋ', 'ृ', 'ष', 'ः']) {
         return true;
     }
 
-    // ष (मूर्धन्य सिबिलेन्ट) — प्रबल तत्सम संकेत
-    if chars.contains(&'ष') {
-        return true;
-    }
-
-    // विसर्ग ः
-    if chars.contains(&'ः') {
-        return true;
-    }
-
-    // संयुक्ताक्षर: क्ष, ज्ञ
+    // संयुक्ताक्षर: क्ष, ज्ञ, क्त, त्म
     if word.contains("क्ष") || word.contains("ज्ञ") || word.contains("क्त") || word.contains("त्म")
     {
         return true;
@@ -283,25 +263,20 @@ pub fn source_language(word: &str) -> Option<&'static str> {
     varnavinyas_kosha::kosha().source_language_of(word)
 }
 
-fn has_tadbhav_markers(word: &str, chars: &[char]) -> bool {
-    // तद्भवमा देखिने प्रचलित अन्त्य: -ो, -ा
-    let last = chars.last().copied().unwrap_or('\0');
-    let second_last = if chars.len() >= 2 {
-        chars[chars.len() - 2]
-    } else {
-        '\0'
-    };
-
+fn has_tadbhav_markers(word: &str) -> bool {
     // तद्भव क्रियामा देखिने प्रचलित अन्त्य
     if word.ends_with("नु") || word.ends_with("ने") || word.ends_with("को") {
         return true;
     }
 
-    // तद्भवको बोलिचालि/लघुरूप अन्त्य
-    if last == 'ो' || (second_last != '\0' && matches!(last, 'ो' | 'ा')) {
-        // -ठो/-ठा अन्त्य धेरैजसो तद्भव रूप हुन्छ
-        if matches!(second_last, 'ठ' | 'ड' | 'ढ') {
-            return true;
+    // तद्भवको बोलिचालि/लघुरूप अन्त्य: -ठो/-ठा/-डो/-डा/-ढो/-ढा
+    let mut rev = word.chars().rev();
+    let Some(last) = rev.next() else {
+        return false;
+    };
+    if matches!(last, 'ो' | 'ा') {
+        if let Some(second_last) = rev.next() {
+            return matches!(second_last, 'ठ' | 'ड' | 'ढ');
         }
     }
 

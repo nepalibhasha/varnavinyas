@@ -1,4 +1,4 @@
-use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
 
 /// Normalize Devanagari text to a canonical form (NFC).
 ///
@@ -8,6 +8,15 @@ use unicode_normalization::UnicodeNormalization;
 /// Invariant: `normalize(normalize(s)) == normalize(s)` (idempotent)
 pub fn normalize(text: &str) -> String {
     text.nfc().collect()
+}
+
+/// Normalize Devanagari text to NFC without allocating when already NFC.
+pub fn normalize_cow(text: &str) -> std::borrow::Cow<'_, str> {
+    if matches!(is_nfc_quick(text.chars()), IsNormalized::Yes) {
+        std::borrow::Cow::Borrowed(text)
+    } else {
+        std::borrow::Cow::Owned(text.nfc().collect())
+    }
 }
 
 #[cfg(test)]

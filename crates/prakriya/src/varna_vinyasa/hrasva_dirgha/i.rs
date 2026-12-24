@@ -48,17 +48,36 @@ pub(super) const FEM_KINSHIP_HRASVA_TO_DIRGHA: &[(&str, &str)] = &[
 ];
 
 pub fn rule_kinship_tadbhav(input: &str) -> Option<Prakriya> {
-    let origin = classify(input);
-    if !matches!(origin, Origin::Tadbhav | Origin::Deshaj) {
-        return None;
-    }
-
     static KINSHIP_HRASVA_BASES: &[(&str, &str, &str)] = &[
         ("दीदी", "दिदी", "तद्भव नातागोता शब्दमा सुरुको इ ह्रस्व हुन्छ"),
         ("बहीनी", "बहिनी", "तद्भव नातागोता शब्दमा शब्दमध्यको इ ह्रस्व हुन्छ"),
         ("मीतिनी", "मितिनी", "तद्भव नातागोता शब्दमा मूल इ ह्रस्व हुन्छ"),
         ("मीतिनि", "मितिनी", "तद्भव नातागोता शब्दमा मूल इ ह्रस्व हुन्छ"),
     ];
+    static MASC_KINSHIP_DIRGHA_TO_HRASVA: &[(&str, &str)] = &[
+        ("दाजू", "दाजु"),
+        ("बाबू", "बाबु"),
+        ("भिनाजू", "भिनाजु"),
+        ("साहू", "साहु"),
+    ];
+
+    let has_prefix_match = KINSHIP_HRASVA_BASES
+        .iter()
+        .any(|&(wrong_base, _, _)| input.starts_with(wrong_base));
+    let has_masc_match = MASC_KINSHIP_DIRGHA_TO_HRASVA
+        .iter()
+        .any(|&(wrong, _)| input == wrong);
+    let has_fem_match = FEM_KINSHIP_HRASVA_TO_DIRGHA
+        .iter()
+        .any(|&(wrong, _)| input == wrong);
+    if !has_prefix_match && !has_masc_match && !has_fem_match {
+        return None;
+    }
+
+    let origin = classify(input);
+    if !matches!(origin, Origin::Tadbhav | Origin::Deshaj) {
+        return None;
+    }
 
     for &(wrong_base, correct_base, desc) in KINSHIP_HRASVA_BASES {
         if let Some(rest) = input.strip_prefix(wrong_base) {
@@ -75,13 +94,6 @@ pub fn rule_kinship_tadbhav(input: &str) -> Option<Prakriya> {
             ));
         }
     }
-
-    static MASC_KINSHIP_DIRGHA_TO_HRASVA: &[(&str, &str)] = &[
-        ("दाजू", "दाजु"),
-        ("बाबू", "बाबु"),
-        ("भिनाजू", "भिनाजु"),
-        ("साहू", "साहु"),
-    ];
 
     for &(wrong, correct) in MASC_KINSHIP_DIRGHA_TO_HRASVA {
         if input == wrong {
@@ -180,6 +192,9 @@ fn rule_final_aain_yain_hrasva(input: &str, lex: &varnavinyas_kosha::Kosha) -> O
 }
 
 pub fn rule_final_hrasva_endings(input: &str) -> Option<Prakriya> {
+    if !matches!(input.chars().next_back(), Some('ी' | 'ू' | 'ई' | 'ऊ' | 'ँ')) {
+        return None;
+    }
     let lex = varnavinyas_kosha::kosha();
     if let Some(p) = rule_final_aain_yain_hrasva(input, lex) {
         return Some(p);

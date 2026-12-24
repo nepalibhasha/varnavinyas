@@ -112,20 +112,32 @@ pub(super) fn rule_halanta_required(input: &str) -> Option<Prakriya> {
     // suggestions like जगत -> जग while keeping the rule systematic: we only fire
     // when the exact halanta-restored form is attested and tatsam.
     if !input.ends_with('्') {
-        let output = format!("{input}्");
-        let input_is_headword = lex.lookup(input).is_some();
-        if lex.contains(&output)
-            && matches!(classify(&output), Origin::Tatsam)
-            && (!lex.contains(input) || !input_is_headword)
+        const HALANTA_UTF8: &[u8] = "्".as_bytes();
+        let needed = input.len() + HALANTA_UTF8.len();
+        let mut stack = [0u8; 128];
+        let mut owned = String::new();
+        let output: &str = if needed <= stack.len() {
+            stack[..input.len()].copy_from_slice(input.as_bytes());
+            stack[input.len()..needed].copy_from_slice(HALANTA_UTF8);
+            std::str::from_utf8(&stack[..needed]).expect("valid utf8")
+        } else {
+            owned.reserve(needed);
+            owned.push_str(input);
+            owned.push('्');
+            owned.as_str()
+        };
+        if lex.contains(output)
+            && matches!(classify(output), Origin::Tatsam)
+            && (!lex.contains(input) || lex.lookup(input).is_none())
         {
             return Some(Prakriya::corrected(
                 input,
-                &output,
+                output,
                 vec![Step::new(
                     Rule::VarnaVinyasNiyam("3(ङ)-पदान्त"),
                     "तत्सम शब्दको पदान्त हलन्त कायम राखिन्छ",
                     input,
-                    &output,
+                    output,
                 )],
             ));
         }

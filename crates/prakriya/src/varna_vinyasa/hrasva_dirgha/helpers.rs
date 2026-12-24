@@ -752,49 +752,38 @@ pub(super) mod hrasva_helpers {
     /// शब्दको पहिलो अक्षर/मात्रामा आएको दीर्घ ई/ऊलाई ह्रस्वमा फिर्ता गर्छ।
     /// 3(क)(अ)-3/-4 मा शब्दादिको दीर्घ-लेखन जाँच्दा यही helper प्रयोग गरिन्छ।
     pub(crate) fn initial_dirgha_to_hrasva(input: &str) -> Option<String> {
-        let mut output = String::with_capacity(input.len());
-        let mut replaced = false;
+        if !input.contains(['ी', 'ू', 'ई', 'ऊ']) {
+            return None;
+        }
         let mut saw_initial_vowel = false;
         let mut consonants_before_vowel = 0usize;
 
-        for ch in input.chars() {
+        for (byte_pos, ch) in input.char_indices() {
             if !saw_initial_vowel {
-                match ch {
+                let replacement = match ch {
                     'ई' => {
                         if consonants_before_vowel > 0 {
                             return None;
                         }
-                        output.push('इ');
-                        replaced = true;
-                        saw_initial_vowel = true;
-                        continue;
+                        'इ'
                     }
                     'ऊ' => {
                         if consonants_before_vowel > 0 {
                             return None;
                         }
-                        output.push('उ');
-                        replaced = true;
-                        saw_initial_vowel = true;
-                        continue;
+                        'उ'
                     }
                     'ी' => {
                         if consonants_before_vowel > 1 {
                             return None;
                         }
-                        output.push('ि');
-                        replaced = true;
-                        saw_initial_vowel = true;
-                        continue;
+                        'ि'
                     }
                     'ू' => {
                         if consonants_before_vowel > 1 {
                             return None;
                         }
-                        output.push('ु');
-                        replaced = true;
-                        saw_initial_vowel = true;
-                        continue;
+                        'ु'
                     }
                     // पहिलो अक्षरमै अर्को स्वर आयो भने 3(क)(अ)-3/-4 लागू हुँदैन।
                     'अ' | 'आ' | 'इ' | 'उ' | 'ए' | 'ऐ' | 'ओ' | 'औ' | 'ऋ' | 'ा' | 'ि' | 'ु' | 'े'
@@ -803,95 +792,79 @@ pub(super) mod hrasva_helpers {
                         if varnavinyas_akshar::is_vyanjan(ch) {
                             consonants_before_vowel += 1;
                         }
+                        continue;
                     }
-                }
+                };
+                let mut output = String::with_capacity(input.len());
+                output.push_str(&input[..byte_pos]);
+                output.push(replacement);
+                output.push_str(&input[byte_pos + ch.len_utf8()..]);
+                saw_initial_vowel = true;
+                let _ = saw_initial_vowel;
+                return Some(output);
             }
-            output.push(ch);
         }
 
-        replaced.then_some(output)
+        None
     }
 
     /// शब्दको पहिलो अक्षर/मात्रामा आएको ह्रस्व इ/उलाई दीर्घमा बदल्छ।
     /// 3(क)(ई)-1 मा संस्कृतबाट जस्ताको तस्तै आएका शब्द जाँच्दा यही helper प्रयोग हुन्छ।
     pub(crate) fn initial_hrasva_to_dirgha(input: &str) -> Option<String> {
-        let mut output = String::with_capacity(input.len());
-        let mut replaced = false;
-        let mut saw_initial_vowel = false;
+        if !input.contains(['ि', 'ु', 'इ', 'उ']) {
+            return None;
+        }
         let mut consonants_before_vowel = 0usize;
 
-        for ch in input.chars() {
-            if !saw_initial_vowel {
-                match ch {
-                    'इ' => {
-                        output.push('ई');
-                        replaced = true;
-                        saw_initial_vowel = true;
-                        continue;
+        for (byte_pos, ch) in input.char_indices() {
+            let replacement = match ch {
+                'इ' => 'ई',
+                'उ' => 'ऊ',
+                'ि' => {
+                    if consonants_before_vowel > 1 {
+                        return None;
                     }
-                    'उ' => {
-                        output.push('ऊ');
-                        replaced = true;
-                        saw_initial_vowel = true;
-                        continue;
-                    }
-                    'ि' => {
-                        if consonants_before_vowel > 1 {
-                            return None;
-                        }
-                        output.push('ी');
-                        replaced = true;
-                        saw_initial_vowel = true;
-                        continue;
-                    }
-                    'ु' => {
-                        if consonants_before_vowel > 1 {
-                            return None;
-                        }
-                        output.push('ू');
-                        replaced = true;
-                        saw_initial_vowel = true;
-                        continue;
-                    }
-                    'अ' | 'आ' | 'ई' | 'ऊ' | 'ए' | 'ऐ' | 'ओ' | 'औ' | 'ऋ' | 'ा' | 'ी' | 'ू' | 'े'
-                    | 'ै' | 'ो' | 'ौ' | 'ृ' => return None,
-                    _ => {
-                        if varnavinyas_akshar::is_vyanjan(ch) {
-                            consonants_before_vowel += 1;
-                        }
-                    }
+                    'ी'
                 }
-            }
-            output.push(ch);
+                'ु' => {
+                    if consonants_before_vowel > 1 {
+                        return None;
+                    }
+                    'ू'
+                }
+                'अ' | 'आ' | 'ई' | 'ऊ' | 'ए' | 'ऐ' | 'ओ' | 'औ' | 'ऋ' | 'ा' | 'ी' | 'ू' | 'े'
+                | 'ै' | 'ो' | 'ौ' | 'ृ' => return None,
+                _ => {
+                    if varnavinyas_akshar::is_vyanjan(ch) {
+                        consonants_before_vowel += 1;
+                    }
+                    continue;
+                }
+            };
+            let mut output = String::with_capacity(input.len());
+            output.push_str(&input[..byte_pos]);
+            output.push(replacement);
+            output.push_str(&input[byte_pos + ch.len_utf8()..]);
+            return Some(output);
         }
 
-        replaced.then_some(output)
+        None
     }
 
     pub(crate) fn replace_final_dirgha_with_hrasva(s: &str) -> String {
-        let mut chars: Vec<char> = s.chars().collect();
-        if let Some(last) = chars.last_mut() {
-            *last = match *last {
-                'ई' => 'इ',
-                'ऊ' => 'उ',
-                'ी' => 'ि',
-                'ू' => 'ु',
-                other => other,
-            };
-        }
-        chars.into_iter().collect()
-    }
-
-    pub(crate) fn pronoun_wrong_dirgha_start(correct: &str) -> Option<String> {
-        if let Some(rest) = correct.strip_prefix("ति") {
-            return Some(format!("ती{rest}"));
-        }
-        if let Some(rest) = correct.strip_prefix("यि") {
-            return Some(format!("यी{rest}"));
-        }
-        if let Some(rest) = correct.strip_prefix('उ') {
-            return Some(format!("ऊ{rest}"));
-        }
-        None
+        let Some((last_pos, last_ch)) = s.char_indices().next_back() else {
+            return String::new();
+        };
+        let replacement = match last_ch {
+            'ई' => 'इ',
+            'ऊ' => 'उ',
+            'ी' => 'ि',
+            'ू' => 'ु',
+            _ => return s.to_string(),
+        };
+        let mut out = String::with_capacity(s.len());
+        out.push_str(&s[..last_pos]);
+        out.push(replacement);
+        out
     }
 }

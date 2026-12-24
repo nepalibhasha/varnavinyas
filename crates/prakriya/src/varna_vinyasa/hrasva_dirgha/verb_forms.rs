@@ -29,9 +29,17 @@ fn has_active_infinitive(stem: &str) -> bool {
     if stem.is_empty() {
         return false;
     }
-    [format!("{stem}नु"), format!("{stem}्नु"), format!("{stem}उनु")]
-        .iter()
-        .any(|candidate| is_infinitive(candidate))
+    let mut buf = String::with_capacity(stem.len() + 9);
+    buf.push_str(stem);
+    let base_len = buf.len();
+    for ending in ["नु", "्नु", "उनु"] {
+        buf.truncate(base_len);
+        buf.push_str(ending);
+        if is_infinitive(&buf) {
+            return true;
+        }
+    }
+    false
 }
 
 fn has_active_or_negated_infinitive(stem: &str) -> bool {
@@ -90,6 +98,9 @@ fn has_supported_verb_form(word: &str) -> bool {
 }
 
 pub fn rule_verb_hrasva(input: &str) -> Option<Prakriya> {
+    if !input.contains(['ी', 'ू', 'ई', 'ऊ']) {
+        return None;
+    }
     let lex = kosha();
     if lex.is_rule_protected(input) {
         return None;
@@ -238,8 +249,11 @@ pub const SPEC_FINAL_I_VERB_DIRGHA: RuleSpec = RuleSpec {
 /// Without sentence parsing, correct only unsupported short spellings. Known
 /// nouns/adverbs such as भइ, मिलाइ, पारि and लेखि retain their own meanings.
 pub fn rule_final_i_verb_dirgha(input: &str) -> Option<Prakriya> {
+    if !input.ends_with(['ि', 'इ']) {
+        return None;
+    }
     let lex = kosha();
-    if lex.is_rule_protected(input) || varnavinyas_akshar::split_aksharas(input).len() < 2 {
+    if lex.is_rule_protected(input) || !varnavinyas_akshar::has_at_least_n_aksharas(input, 2) {
         return None;
     }
     let output = if let Some(stem) = input.strip_suffix('ि') {

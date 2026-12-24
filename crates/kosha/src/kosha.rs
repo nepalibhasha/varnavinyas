@@ -2,6 +2,7 @@ use std::borrow::Cow;
 #[cfg(any(test, feature = "test-seam"))]
 use std::cell::RefCell;
 use std::sync::{LazyLock, OnceLock};
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use varnavinyas_akshar::orthographic_lookup_form;
 
 use fst::{Set, Streamer};
@@ -24,6 +25,8 @@ static HEADWORDS_DATA: &str = include_str!("../../../data/headwords.tsv");
 
 /// Reviewed lexicon quality overrides (tab-separated with a header row).
 static LEXICON_OVERRIDES_DATA: &str = include_str!("../../../data/lexicon_overrides.tsv");
+
+include!(concat!(env!("OUT_DIR"), "/headwords_subset.rs"));
 
 /// Global singleton lexicon, built once on first access.
 static KOSHA: LazyLock<Kosha> = LazyLock::new(Kosha::from_prebuilt);
@@ -78,22 +81,241 @@ pub struct LexiconOverride {
     pub review_status: &'static str,
 }
 
+/// Flat contiguous word storage + open-addressed hash table for `suggest_nearby()`
+/// and O(1) `contains()` lookups, avoiding ~209K individual `String` heap allocations.
+struct WordsArena {
+    arena: String,
+    offsets: Vec<u32>,
+    char_lens: Vec<u8>,
+    /// Open-addressed hash table over `0..self.len()`.
+    /// Slot layout: `0` = empty, otherwise `(tag12 << 20) | (idx + 1)`.
+    /// Supports up to `1_048_575` entries; empty table falls back to FST.
+    table: Vec<u32>,
+    table_mask: usize,
+}
+
+#[inline]
+fn hash_bytes_fx(bytes: &[u8]) -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = FxBuildHasher.build_hasher();
+    h.write(bytes);
+    h.finish()
+}
+
+#[inline]
+fn tag_from_hash(h: u64) -> u32 {
+    ((h >> 52) as u32) << 20
+}
+
+impl WordsArena {
+    fn from_fst(fst: &Set<Cow<'static, [u8]>>) -> Self {
+        let count = fst.len();
+        let mut arena = String::with_capacity(count.saturating_mul(24));
+        let mut offsets = Vec::with_capacity(count + 1);
+        let mut char_lens = Vec::with_capacity(count);
+        offsets.push(0);
+
+        let mut stream = fst.stream();
+        while let Some(key) = stream.next() {
+            if let Ok(s) = std::str::from_utf8(key) {
+                arena.push_str(s);
+                let end =
+                    u32::try_from(arena.len()).expect("lexicon arena exceeds u32::MAX bytes");
+                offsets.push(end);
+                let clen = s.chars().count().min(usize::from(u8::MAX)) as u8;
+                char_lens.push(clen);
+            }
+        }
+
+        let actual_count = char_lens.len();
+        let (table, table_mask) = if actual_count > 0 && actual_count < (1 << 20) {
+            let cap = (actual_count * 2).next_power_of_two().max(16);
+            let mask = cap - 1;
+            let mut tbl = vec![0u32; cap];
+            for idx in 0..actual_count {
+                let start = offsets[idx] as usize;
+                let end = offsets[idx + 1] as usize;
+                let h = hash_bytes_fx(arena[start..end].as_bytes());
+                let tag = tag_from_hash(h);
+                let mut pos = (h as usize) & mask;
+                while tbl[pos] != 0 {
+                    pos = (pos + 1) & mask;
+                }
+                tbl[pos] = tag | (idx as u32 + 1);
+            }
+            (tbl, mask)
+        } else {
+            (Vec::new(), 0)
+        };
+
+        Self {
+            arena,
+            offsets,
+            char_lens,
+            table,
+            table_mask,
+        }
+    }
+
+    #[inline]
+    fn contains(&self, word: &str) -> bool {
+        let bytes = word.as_bytes();
+        let h = hash_bytes_fx(bytes);
+        let tag = tag_from_hash(h);
+        let mut pos = (h as usize) & self.table_mask;
+        loop {
+            let slot = self.table[pos];
+            if slot == 0 {
+                return false;
+            }
+            if (slot & 0xFFF0_0000) == tag {
+                let idx = (slot & 0x000F_FFFF) as usize - 1;
+                if self.get(idx).as_bytes() == bytes {
+                    return true;
+                }
+            }
+            pos = (pos + 1) & self.table_mask;
+        }
+    }
+
+    #[inline]
+    fn len(&self) -> usize {
+        self.char_lens.len()
+    }
+
+    #[inline]
+    fn get(&self, idx: usize) -> &str {
+        let start = self.offsets[idx] as usize;
+        let end = self.offsets[idx + 1] as usize;
+        &self.arena[start..end]
+    }
+
+    #[inline]
+    fn char_len(&self, idx: usize) -> usize {
+        let cached = self.char_lens[idx];
+        if cached < u8::MAX {
+            usize::from(cached)
+        } else {
+            self.get(idx).chars().count()
+        }
+    }
+
+    fn binary_search_bytes(&self, target: &[u8]) -> usize {
+        let mut left = 0usize;
+        let mut right = self.len();
+        while left < right {
+            let mid = left + (right - left) / 2;
+            if self.get(mid).as_bytes() < target {
+                left = mid + 1;
+            } else {
+                right = mid;
+            }
+        }
+        left
+    }
+}
+
+#[inline]
+fn common_prefix_boundary(a: &[u8], b: &[u8]) -> usize {
+    let min_len = a.len().min(b.len());
+    let mut i = 0usize;
+    while i < min_len && a[i] == b[i] {
+        i += 1;
+    }
+    while i < a.len() && (a[i] & 0xC0) == 0x80 {
+        i -= 1;
+    }
+    i
+}
+
+#[inline]
+fn common_suffix_boundary(a: &[u8], b: &[u8], prefix: usize) -> usize {
+    let ra = &a[prefix..];
+    let rb = &b[prefix..];
+    let max_suf = ra.len().min(rb.len());
+    let mut s = 0usize;
+    while s < max_suf && ra[ra.len() - 1 - s] == rb[rb.len() - 1 - s] {
+        s += 1;
+    }
+    while s > 0 && (ra[ra.len() - s] & 0xC0) == 0x80 {
+        s -= 1;
+    }
+    s
+}
+
+#[inline]
+fn edit_distance_le_1_str(a: &str, b: &str) -> Option<usize> {
+    let ab = a.as_bytes();
+    let bb = b.as_bytes();
+    if ab == bb {
+        return Some(0);
+    }
+    if ab.len().abs_diff(bb.len()) > 4 {
+        return None;
+    }
+    let prefix = common_prefix_boundary(ab, bb);
+    let ra = &a[prefix..];
+    let rb = &b[prefix..];
+
+    let a_first_len = ra.chars().next().map_or(0, char::len_utf8);
+    let b_first_len = rb.chars().next().map_or(0, char::len_utf8);
+
+    if (a_first_len > 0 && b_first_len > 0 && ra[a_first_len..] == rb[b_first_len..])
+        || (b_first_len > 0 && ra == &rb[b_first_len..])
+        || (a_first_len > 0 && &ra[a_first_len..] == rb)
+    {
+        Some(1)
+    } else {
+        None
+    }
+}
+
+#[inline]
+fn has_zw_control(s: &str) -> bool {
+    // U+200C = E2 80 8C, U+200D = E2 80 8D.
+    // 0xE2 never appears in ASCII, Devanagari (E0 A4/A5 xx), or UTF-8 continuation bytes.
+    s.as_bytes().contains(&0xE2)
+}
+
+#[inline]
+fn has_virama(s: &str) -> bool {
+    // Every alias created by `orthographic_lookup_form` keeps its preceding
+    // Devanagari consonant (3 bytes) + virama '्' (E0 A5 8D, 3 bytes).
+    s.len() >= 6 && s.as_bytes().windows(3).any(|w| w == [0xE0, 0xA5, 0x8D])
+}
+
+#[inline]
+fn lookup_key(word: &str) -> Cow<'_, str> {
+    if has_zw_control(word) {
+        orthographic_lookup_form(word)
+    } else {
+        Cow::Borrowed(word)
+    }
+}
+
 /// FST-based Nepali lexicon.
 ///
-/// Uses an `fst::Set` for fast `contains()` checks over ~209K word forms,
-/// and a sorted `Vec<WordEntry>` for headword metadata lookups.
+/// Uses an `fst::Set` for compact zero-copy `contains()` checks over ~209K word forms,
+/// and `FxHashMap` tables for O(1) headword metadata and override lookups.
 pub struct Kosha {
-    /// FST set for O(1) word existence checks (borrows static prebuilt bytes zero-copy).
+    /// FST set for word existence checks (borrows static prebuilt bytes zero-copy).
     fst: Set<Cow<'static, [u8]>>,
-    /// Sorted full-word forms for nearby suggestion heuristics, materialized lazily.
-    words: OnceLock<Vec<String>>,
+    /// Flat sorted word arena for nearby suggestion heuristics, materialized lazily.
+    words: OnceLock<WordsArena>,
     /// Lookup keys for spellings stored with Devanagari shaping controls.
-    word_aliases: Vec<String>,
-    headword_aliases: Vec<(String, usize)>,
-    /// Sorted headword entries for binary-search metadata lookup.
-    headwords: Vec<WordEntry>,
-    /// Sorted reviewed lexicon quality overrides.
-    overrides: Vec<LexiconOverride>,
+    word_aliases: FxHashSet<Box<str>>,
+    /// Shaping-control alias keys mapped to their canonical headword entry.
+    headword_aliases: FxHashMap<Box<str>, WordEntry>,
+    /// Headword metadata map for O(1) lookup.
+    headwords: FxHashMap<&'static str, WordEntry>,
+    /// Total non-empty headword rows parsed (preserves parity with `Vec::len()`).
+    headword_count: usize,
+    /// Reviewed lexicon quality overrides for O(1) lookup.
+    overrides: FxHashMap<&'static str, LexiconOverride>,
+    /// Bitmask of byte lengths (< 64) present in `overrides` for fast rejection.
+    override_len_mask: u64,
+    /// True when every key in `headwords` is guaranteed present in `fst`.
+    headwords_subset_of_fst: bool,
 }
 
 impl Kosha {
@@ -105,17 +327,20 @@ impl Kosha {
     fn from_prebuilt() -> Self {
         let fst = Set::new(Cow::Borrowed(WORDS_FST_BYTES)).expect("pre-built FST should be valid");
 
-        let headwords = parse_headwords(HEADWORDS_DATA);
-        let overrides = parse_lexicon_overrides(LEXICON_OVERRIDES_DATA);
+        let (headwords, headword_aliases, headword_count) =
+            parse_headwords_and_aliases(HEADWORDS_DATA);
+        let (overrides, override_len_mask) = parse_lexicon_overrides(LEXICON_OVERRIDES_DATA);
         let word_aliases = word_lookup_aliases(SHAPING_WORDS_DATA.lines());
-        let headword_aliases = headword_lookup_aliases(&headwords);
         Kosha {
             fst,
             words: OnceLock::new(),
             word_aliases,
             headword_aliases,
             headwords,
+            headword_count,
             overrides,
+            override_len_mask,
+            headwords_subset_of_fst: PREBUILT_HEADWORDS_SUBSET_OF_FST,
         }
     }
 
@@ -125,35 +350,65 @@ impl Kosha {
         let words_list: Vec<&str> = words_data.lines().filter(|l| !l.is_empty()).collect();
         let fst_bytes = build_fst_set(&words_list);
         let fst = Set::new(Cow::Owned(fst_bytes)).expect("FST should be valid");
-        let headwords = parse_headwords(headwords_data);
-        let overrides = parse_lexicon_overrides(LEXICON_OVERRIDES_DATA);
+        let (headwords, headword_aliases, headword_count) =
+            parse_headwords_and_aliases(headwords_data);
+        let (overrides, override_len_mask) = parse_lexicon_overrides(LEXICON_OVERRIDES_DATA);
         let word_aliases = word_lookup_aliases(words_list.iter().copied());
-        let headword_aliases = headword_lookup_aliases(&headwords);
+        let headwords_subset_of_fst = headwords.keys().all(|w| fst.contains(w));
         Kosha {
             fst,
             words: OnceLock::new(),
             word_aliases,
             headword_aliases,
             headwords,
+            headword_count,
             overrides,
+            override_len_mask,
+            headwords_subset_of_fst,
         }
     }
 
-    fn words_vec(&self) -> &[String] {
-        self.words.get_or_init(|| words_from_fst(&self.fst))
+    fn words_arena(&self) -> &WordsArena {
+        self.words.get_or_init(|| WordsArena::from_fst(&self.fst))
+    }
+
+    #[inline]
+    fn contains_raw_fast(&self, word: &str, check_headwords: bool) -> bool {
+        if let Some(arena) = self.words.get() {
+            if !arena.table.is_empty() {
+                return arena.contains(word);
+            }
+        }
+        if check_headwords && self.headwords_subset_of_fst && self.headwords.contains_key(word) {
+            return true;
+        }
+        self.fst.contains(word)
+    }
+
+    #[inline]
+    fn contains_with_key_no_headwords(&self, word: &str, key: &Cow<'_, str>) -> bool {
+        if self.contains_raw_fast(word, false) {
+            return true;
+        }
+        if matches!(key, Cow::Owned(_)) && self.contains_raw_fast(key.as_ref(), false) {
+            return true;
+        }
+        has_virama(key.as_ref()) && self.word_aliases.contains(key.as_ref())
     }
 
     /// Check if a word exists in the lexicon.
     pub fn contains(&self, word: &str) -> bool {
-        if self.fst.contains(word) {
+        if self.contains_raw_fast(word, true) {
             return true;
         }
-        let key = orthographic_lookup_form(word);
-        (matches!(key, std::borrow::Cow::Owned(_)) && self.fst.contains(key.as_ref()))
-            || self
-                .word_aliases
-                .binary_search_by(|alias| alias.as_str().cmp(key.as_ref()))
-                .is_ok()
+        if has_zw_control(word) {
+            let key = orthographic_lookup_form(word);
+            if matches!(key, Cow::Owned(_)) && self.contains_raw_fast(key.as_ref(), true) {
+                return true;
+            }
+            return has_virama(key.as_ref()) && self.word_aliases.contains(key.as_ref());
+        }
+        has_virama(word) && self.word_aliases.contains(word)
     }
 
     /// Find one near-match candidate by character-level edit distance.
@@ -165,83 +420,143 @@ impl Kosha {
         if word.is_empty() {
             return None;
         }
-        let wlen = word.chars().count();
+        let wlen = word.chars().take(MAX_SUGGEST_CHARS + 1).count();
         if wlen > MAX_SUGGEST_CHARS {
             return None;
         }
 
-        let words = self.words_vec();
-        let idx = words
-            .binary_search_by(|w| w.as_bytes().cmp(word.as_bytes()))
-            .unwrap_or_else(|i| i);
+        let words = self.words_arena();
+        let idx = words.binary_search_bytes(word.as_bytes());
         const WINDOW: usize = 256;
         let start = idx.saturating_sub(WINDOW);
         let end = (idx + WINDOW).min(words.len());
 
         let mut best_idx: Option<usize> = None;
         let mut best_dist = usize::MAX;
-        for (i, candidate) in words[start..end].iter().enumerate() {
-            let clen = candidate.chars().count();
-            if clen.abs_diff(wlen) > max_distance {
+        let mut a_rem = ['\0'; MAX_SUGGEST_CHARS];
+        let scratch_cap = wlen.saturating_add(max_distance.min(MAX_SUGGEST_CHARS));
+        let mut b_chars: Vec<char> = Vec::with_capacity(scratch_cap);
+        let mut prev: Vec<usize> = Vec::with_capacity(scratch_cap + 1);
+        let mut curr: Vec<usize> = Vec::with_capacity(scratch_cap + 1);
+
+        for i in start..end {
+            let clen = words.char_len(i);
+            let limit = max_distance.min(best_dist);
+            if clen.abs_diff(wlen) > limit {
                 continue;
             }
+            let candidate = words.get(i);
+            let dist = if limit == 0 {
+                (word == candidate).then_some(0)
+            } else if limit == 1 {
+                edit_distance_le_1_str(word, candidate)
+            } else {
+                let ab = word.as_bytes();
+                let bb = candidate.as_bytes();
+                if ab == bb {
+                    Some(0)
+                } else {
+                    let prefix = common_prefix_boundary(ab, bb);
+                    let suffix = common_suffix_boundary(ab, bb, prefix);
+                    let ra = &word[prefix..ab.len() - suffix];
+                    let rb = &candidate[prefix..bb.len() - suffix];
+                    let mut rem_n = 0usize;
+                    for ch in ra.chars() {
+                        a_rem[rem_n] = ch;
+                        rem_n += 1;
+                    }
+                    b_chars.clear();
+                    b_chars.extend(rb.chars());
+                    bounded_levenshtein_banded(
+                        &a_rem[..rem_n],
+                        &b_chars,
+                        limit,
+                        &mut prev,
+                        &mut curr,
+                    )
+                }
+            };
 
-            if let Some(dist) = bounded_levenshtein_chars(word, candidate, max_distance) {
+            if let Some(dist) = dist {
                 let is_better = dist < best_dist
                     || (dist == best_dist
                         && best_idx
-                            .map(|bi| candidate.as_str() < words[start + bi].as_str())
+                            .map(|bi| candidate < words.get(bi))
                             .unwrap_or(true));
                 if is_better {
                     best_idx = Some(i);
                     best_dist = dist;
+                    if best_dist == 0 {
+                        break;
+                    }
                 }
             }
         }
 
-        best_idx.map(|i| words[start + i].clone())
+        best_idx.map(|i| words.get(i).to_string())
+    }
+
+    #[inline]
+    fn lookup_with_key(&self, word: &str, key: &Cow<'_, str>) -> Option<&WordEntry> {
+        if let Some(entry) = self.headwords.get(word) {
+            return Some(entry);
+        }
+        if matches!(key, Cow::Owned(_)) {
+            if let Some(entry) = self.headwords.get(key.as_ref()) {
+                return Some(entry);
+            }
+        }
+        has_virama(key.as_ref())
+            .then(|| self.headword_aliases.get(key.as_ref()))
+            .flatten()
     }
 
     /// Look up headword metadata (POS tags).
     /// Returns `None` if the word is not a known headword.
     pub fn lookup(&self, word: &str) -> Option<&WordEntry> {
         // Preserve source metadata and prefer an exact spelling when available.
-        if let Ok(idx) = self
-            .headwords
-            .binary_search_by(|entry| entry.word.cmp(word))
-        {
-            return Some(&self.headwords[idx]);
+        if let Some(entry) = self.headwords.get(word) {
+            return Some(entry);
         }
-        let key = orthographic_lookup_form(word);
-        if matches!(key, std::borrow::Cow::Owned(_)) {
-            if let Ok(idx) = self
-                .headwords
-                .binary_search_by(|entry| entry.word.cmp(key.as_ref()))
-            {
-                return Some(&self.headwords[idx]);
+        if has_zw_control(word) {
+            let key = orthographic_lookup_form(word);
+            if matches!(key, Cow::Owned(_)) {
+                if let Some(entry) = self.headwords.get(key.as_ref()) {
+                    return Some(entry);
+                }
             }
+            return has_virama(key.as_ref())
+                .then(|| self.headword_aliases.get(key.as_ref()))
+                .flatten();
         }
-        self.headword_aliases
-            .binary_search_by(|(alias, _)| alias.as_str().cmp(key.as_ref()))
-            .ok()
-            .map(|idx| &self.headwords[self.headword_aliases[idx].1])
+        has_virama(word)
+            .then(|| self.headword_aliases.get(word))
+            .flatten()
+    }
+
+    #[inline]
+    fn override_for_key(&self, key: &str) -> Option<&LexiconOverride> {
+        if key.len() < 64 && (self.override_len_mask & (1u64 << key.len())) == 0 {
+            return None;
+        }
+        self.overrides.get(key)
     }
 
     /// Look up a reviewed lexicon quality override.
     pub fn override_for(&self, word: &str) -> Option<&LexiconOverride> {
-        let word = orthographic_lookup_form(word);
-        self.overrides
-            .binary_search_by(|entry| entry.word.as_bytes().cmp(word.as_bytes()))
-            .ok()
-            .map(|idx| &self.overrides[idx])
+        let key = lookup_key(word);
+        self.override_for_key(key.as_ref())
     }
 
     /// Return the reviewed tier for a form, or canonical for normal lexicon hits.
     pub fn lexicon_tier(&self, word: &str) -> Option<LexiconTier> {
-        if let Some(entry) = self.override_for(word) {
+        let key = lookup_key(word);
+        if let Some(entry) = self.override_for_key(key.as_ref()) {
             return Some(entry.tier);
         }
-        (self.contains(word) || self.lookup(word).is_some()).then_some(LexiconTier::Canonical)
+        (self.lookup_with_key(word, &key).is_some()
+            || self.contains_with_key_no_headwords(word, &key))
+        .then_some(LexiconTier::Canonical)
     }
 
     /// Whether a form is safe to use as a generic correction target.
@@ -262,13 +577,14 @@ impl Kosha {
     /// prescriptive spelling. Exact headwords are protected by default, while reviewed
     /// overrides can explicitly protect or unprotect individual forms.
     pub fn is_rule_protected(&self, word: &str) -> bool {
-        if let Some(entry) = self.override_for(word) {
+        let key = lookup_key(word);
+        if let Some(entry) = self.override_for_key(key.as_ref()) {
             return matches!(
                 entry.tier,
                 LexiconTier::Canonical | LexiconTier::GeneratedInflection
             );
         }
-        self.lookup(word).is_some()
+        self.lookup_with_key(word, &key).is_some()
     }
 
     /// Number of word forms in the FST.
@@ -278,7 +594,7 @@ impl Kosha {
 
     /// Number of headwords with metadata.
     pub fn headword_count(&self) -> usize {
-        self.headwords.len()
+        self.headword_count
     }
 
     /// Look up a word's origin from its dictionary metadata tags.
@@ -301,68 +617,72 @@ impl Kosha {
     }
 }
 
-/// Reconstruct the sorted word list by streaming the FST.
-fn words_from_fst(fst: &Set<Cow<'static, [u8]>>) -> Vec<String> {
-    let mut stream = fst.stream();
-    let mut words = Vec::with_capacity(fst.len());
-    while let Some(key) = stream.next() {
-        if let Ok(s) = std::str::from_utf8(key) {
-            words.push(s.to_string());
+/// Build lookup aliases for words containing Devanagari shaping controls.
+fn word_lookup_aliases<'a>(words: impl IntoIterator<Item = &'a str>) -> FxHashSet<Box<str>> {
+    let mut aliases = FxHashSet::default();
+    for word in words {
+        if has_zw_control(word) {
+            if let Cow::Owned(key) = orthographic_lookup_form(word) {
+                aliases.insert(key.into_boxed_str());
+            }
         }
     }
-    words
-}
-
-/// Build lookup aliases for words containing Devanagari shaping controls.
-fn word_lookup_aliases<'a>(words: impl IntoIterator<Item = &'a str>) -> Vec<String> {
-    let mut aliases = words
-        .into_iter()
-        .filter_map(|word| match orthographic_lookup_form(word) {
-            Cow::Owned(key) => Some(key),
-            Cow::Borrowed(_) => None,
-        })
-        .collect::<Vec<_>>();
-    aliases.sort();
-    aliases.dedup();
     aliases
 }
 
-fn headword_lookup_aliases(headwords: &[WordEntry]) -> Vec<(String, usize)> {
-    let mut aliases = headwords
-        .iter()
-        .enumerate()
-        .filter_map(|(idx, entry)| match orthographic_lookup_form(entry.word) {
-            std::borrow::Cow::Owned(key) => Some((key, idx)),
-            std::borrow::Cow::Borrowed(_) => None,
-        })
-        .collect::<Vec<_>>();
-    aliases.sort();
-    aliases.dedup_by(|right, left| right.0 == left.0);
-    aliases
-}
+fn parse_headwords_and_aliases(
+    headwords_data: &'static str,
+) -> (
+    FxHashMap<&'static str, WordEntry>,
+    FxHashMap<Box<str>, WordEntry>,
+    usize,
+) {
+    let est = headwords_data.len() / 32;
+    let mut headwords = FxHashMap::with_capacity_and_hasher(est, FxBuildHasher);
+    let mut alias_candidates: Vec<(String, &'static str, WordEntry)> = Vec::new();
+    let mut count = 0usize;
 
-fn parse_headwords(headwords_data: &'static str) -> Vec<WordEntry> {
-    let mut headwords: Vec<WordEntry> = headwords_data
-        .lines()
-        .filter_map(|line| {
-            let mut parts = line.splitn(2, '\t');
-            let word = parts.next()?.trim();
-            if word.is_empty() {
-                return None;
+    for line in headwords_data.lines() {
+        let (word, pos) = match line.split_once('\t') {
+            Some((w, p)) => (w.trim(), p.trim()),
+            None => (line.trim(), ""),
+        };
+        if word.is_empty() {
+            continue;
+        }
+        count += 1;
+        let entry = WordEntry { word, pos };
+        headwords.entry(word).or_insert_with(|| entry.clone());
+        if has_zw_control(word) {
+            if let Cow::Owned(key) = orthographic_lookup_form(word) {
+                alias_candidates.push((key, word, entry));
             }
-            let pos = parts.next().unwrap_or("").trim();
-            Some(WordEntry { word, pos })
-        })
-        .collect();
-    if !headwords.is_sorted_by(|a, b| a.word.as_bytes() <= b.word.as_bytes()) {
-        headwords.sort_by(|a, b| a.word.as_bytes().cmp(b.word.as_bytes()));
+        }
     }
-    headwords
+
+    // Match byte-order sort + dedup (keep smallest original headword per alias key).
+    alias_candidates.sort_by(|a, b| {
+        a.0.as_bytes()
+            .cmp(b.0.as_bytes())
+            .then_with(|| a.1.as_bytes().cmp(b.1.as_bytes()))
+    });
+    let mut headword_aliases =
+        FxHashMap::with_capacity_and_hasher(alias_candidates.len(), FxBuildHasher);
+    for (key, _, entry) in alias_candidates {
+        headword_aliases
+            .entry(key.into_boxed_str())
+            .or_insert(entry);
+    }
+
+    (headwords, headword_aliases, count)
 }
 
 /// Parse reviewed lexicon quality overrides from TSV text.
-fn parse_lexicon_overrides(overrides_data: &'static str) -> Vec<LexiconOverride> {
-    let mut overrides = Vec::new();
+fn parse_lexicon_overrides(
+    overrides_data: &'static str,
+) -> (FxHashMap<&'static str, LexiconOverride>, u64) {
+    let mut overrides = FxHashMap::default();
+    let mut len_mask = 0u64;
     for (line_number, [word, tier_code, reason, source, review_status]) in
         varnavinyas_types::parse_tsv_rows::<5>(
             overrides_data,
@@ -380,24 +700,23 @@ fn parse_lexicon_overrides(overrides_data: &'static str) -> Vec<LexiconOverride>
         let tier = LexiconTier::from_code(tier_code).unwrap_or_else(|| {
             panic!("lexicon override line {line_number} has unknown tier `{tier_code}`",)
         });
-        overrides.push(LexiconOverride {
+        if word.len() < 64 {
+            len_mask |= 1u64 << word.len();
+        }
+        let prev = overrides.insert(
             word,
-            tier,
-            reason,
-            source,
-            review_status,
-        });
+            LexiconOverride {
+                word,
+                tier,
+                reason,
+                source,
+                review_status,
+            },
+        );
+        assert!(prev.is_none(), "duplicate lexicon override for {word}");
     }
 
-    overrides.sort_by(|a, b| a.word.as_bytes().cmp(b.word.as_bytes()));
-    for pair in overrides.windows(2) {
-        assert_ne!(
-            pair[0].word, pair[1].word,
-            "duplicate lexicon override for {}",
-            pair[0].word
-        );
-    }
-    overrides
+    (overrides, len_mask)
 }
 
 #[cfg(any(test, feature = "test-seam"))]
@@ -450,35 +769,65 @@ pub fn kosha() -> &'static Kosha {
     &KOSHA
 }
 
-fn bounded_levenshtein_chars(a: &str, b: &str, max_distance: usize) -> Option<usize> {
-    if a == b {
+fn bounded_levenshtein_banded(
+    a_chars: &[char],
+    b_chars: &[char],
+    limit: usize,
+    prev: &mut Vec<usize>,
+    curr: &mut Vec<usize>,
+) -> Option<usize> {
+    if a_chars == b_chars {
         return Some(0);
     }
-    let a_chars: Vec<char> = a.chars().collect();
-    let b_chars: Vec<char> = b.chars().collect();
-    if a_chars.len().abs_diff(b_chars.len()) > max_distance {
+    let (n, m) = (a_chars.len(), b_chars.len());
+    if limit == 0 || n.abs_diff(m) > limit {
         return None;
     }
-
-    let mut prev: Vec<usize> = (0..=b_chars.len()).collect();
-    let mut curr: Vec<usize> = vec![0; b_chars.len() + 1];
-
-    for (i, &ac) in a_chars.iter().enumerate() {
-        curr[0] = i + 1;
-        let mut row_min = curr[0];
-        for (j, &bc) in b_chars.iter().enumerate() {
-            let cost = if ac == bc { 0 } else { 1 };
-            curr[j + 1] = (prev[j + 1] + 1).min(curr[j] + 1).min(prev[j] + cost);
-            row_min = row_min.min(curr[j + 1]);
-        }
-        if row_min > max_distance {
-            return None;
-        }
-        std::mem::swap(&mut prev, &mut curr);
+    if n == 0 {
+        return Some(m);
+    }
+    if m == 0 {
+        return Some(n);
     }
 
-    let dist = prev[b_chars.len()];
-    (dist <= max_distance).then_some(dist)
+    let limit = limit.min(n.max(m));
+    let inf = limit + 1;
+    prev.clear();
+    prev.resize(m + 1, inf);
+    curr.clear();
+    curr.resize(m + 1, inf);
+
+    let mut prev_hi = limit.min(m);
+    for (k, slot) in prev[..=prev_hi].iter_mut().enumerate() {
+        *slot = k;
+    }
+
+    for (i, &ac) in a_chars.iter().enumerate() {
+        let lo = i.saturating_sub(limit);
+        let hi = (i + limit).min(m - 1);
+        let mut row_min = if lo == 0 {
+            curr[0] = i + 1;
+            curr[0]
+        } else {
+            inf
+        };
+        for j in lo..=hi {
+            let cost = usize::from(ac != b_chars[j]);
+            let up = if j < prev_hi { prev[j + 1] } else { inf };
+            let left = if j == lo && lo > 0 { inf } else { curr[j] };
+            let val = (up + 1).min(left + 1).min(prev[j] + cost);
+            curr[j + 1] = val;
+            row_min = row_min.min(val);
+        }
+        if row_min > limit {
+            return None;
+        }
+        prev_hi = hi + 1;
+        std::mem::swap(prev, curr);
+    }
+
+    let dist = prev[m];
+    (dist <= limit).then_some(dist)
 }
 
 #[cfg(test)]

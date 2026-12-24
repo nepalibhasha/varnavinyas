@@ -43,6 +43,9 @@ pub fn rule_ba_va(input: &str) -> Option<Prakriya> {
     if input.is_empty() {
         return None;
     }
+    if !input.contains(['ब', 'व', 'औ', 'उ']) && !input.contains("ाउ") {
+        return None;
+    }
     let kosha = kosha();
     // RULE_SOURCE_POLICY.md resolves the Notice बधू listing in favor of the
     // school grammar's tatsam वधू. Raw headword attestation must not reverse
@@ -59,24 +62,25 @@ pub fn rule_ba_va(input: &str) -> Option<Prakriya> {
             )],
         ));
     }
-    if let Some(output) = normalize_ps_sanskrit_va_to_ba(input, kosha) {
-        return Some(Prakriya::corrected(
-            input,
-            &output,
-            vec![Step::new(
-                Rule::VarnaVinyasNiyam(PS_SANSKRIT_VA_TO_BA_RULE_CODE),
-                "शैक्षणिक व्याकरण ४(घ): संस्कृत व् भएका केही शब्द नेपालीमा ब लेखिन्छ",
+    if input.contains('व') {
+        if let Some(output) = normalize_ps_sanskrit_va_to_ba(input, kosha) {
+            return Some(Prakriya::corrected(
                 input,
                 &output,
-            )],
-        ));
+                vec![Step::new(
+                    Rule::VarnaVinyasNiyam(PS_SANSKRIT_VA_TO_BA_RULE_CODE),
+                    "शैक्षणिक व्याकरण ४(घ): संस्कृत व् भएका केही शब्द नेपालीमा ब लेखिन्छ",
+                    input,
+                    &output,
+                )],
+            ));
+        }
     }
     // A definition can mention a nonstandard spelling (for example `बिकास`).
     // Only headword or reviewed evidence should suppress this generic rule.
     if kosha.is_rule_protected(input) {
         return None;
     }
-    let chars: Vec<char> = input.chars().collect();
 
     // (आ)-'ओ' उपशीर्षक: minimally scoped, attested normalization.
     // Subrule 1/3 style: initial ओ class and tatsam ओ words.
@@ -159,6 +163,10 @@ pub fn rule_ba_va(input: &str) -> Option<Prakriya> {
         }
     }
 
+    if !input.contains(['ब', 'व']) {
+        return None;
+    }
+    let chars: Vec<char> = input.chars().collect();
     for i in 0..chars.len() {
         let (swapped, from) = match chars[i] {
             'ब' => ('व', 'ब'),

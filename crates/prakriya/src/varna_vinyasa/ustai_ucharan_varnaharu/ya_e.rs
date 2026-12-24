@@ -8,6 +8,12 @@ use varnavinyas_kosha::kosha;
 // 3(ग)(इ) 'ए' र 'य' को प्रयोग
 // -----------------------------------------------------------------------------
 pub fn rule_ya_e(input: &str) -> Option<Prakriya> {
+    if !input.starts_with(['ए', 'य'])
+        && !input.contains("ये")
+        && !matches!(input, "तेहाँ" | "तेता" | "एहाँ")
+    {
+        return None;
+    }
     let kosha = kosha();
     if kosha.is_rule_protected(input) {
         return None;

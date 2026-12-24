@@ -164,12 +164,12 @@ pub fn rule_prefix_hrasva(input: &str) -> Option<Prakriya> {
         ("सू", "सु"),
     ];
 
-    if rule_protected_input(input) {
-        return None;
-    }
     for &(wrong, correct) in PREFIX_PATTERNS {
         if !input.starts_with(wrong) {
             continue;
+        }
+        if rule_protected_input(input) {
+            return None;
         }
         let output = input.replacen(wrong, correct, 1);
         if output == input || !lexically_supported(&output) {
@@ -199,6 +199,9 @@ pub fn rule_prefix_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_dvi_tri_hrasva(input: &str) -> Option<Prakriya> {
+    if !input.starts_with("द्वी") && !input.starts_with("त्री") {
+        return None;
+    }
     let lex = varnavinyas_kosha::kosha();
     if rule_protected_input(input) || lex.lookup(input).is_some() {
         return None;
@@ -226,11 +229,10 @@ pub fn rule_dvi_tri_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_initial_name_hrasva(input: &str) -> Option<Prakriya> {
+    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if rule_protected_input(input) {
         return None;
     }
-
-    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if !lexically_supported(&output) {
         return None;
     }
@@ -268,11 +270,10 @@ pub fn rule_initial_name_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_initial_aagantuk_hrasva(input: &str) -> Option<Prakriya> {
+    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if rule_protected_input(input) {
         return None;
     }
-
-    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if !lexically_supported(&output) {
         return None;
     }
@@ -382,6 +383,9 @@ pub fn rule_suffix_eli_hrasva(input: &str) -> Option<Prakriya> {
 /// Academy 3(क)(अ) नियम ३-१२: तद्भव/देशज/आगन्तुक शब्दमा ह्रस्व प्रयोग हुन्छ।
 /// गैर-तत्सम शब्दमा अपेक्षित ठाउँमा दीर्घ ई/ऊ आएमा सुधार गरिन्छ।
 pub fn rule_tadbhav_hrasva(input: &str) -> Option<Prakriya> {
+    if !input.contains(['ी', 'ू', 'ई', 'ऊ']) {
+        return None;
+    }
     let origin = classify(input);
     if matches!(origin, Origin::Tatsam) {
         return None;
@@ -476,69 +480,70 @@ pub fn rule_tadbhav_hrasva(input: &str) -> Option<Prakriya> {
 pub(super) const PRONOUNS: &[&str] = &["तिमी", "तिनी", "यिनी", "उनी", "हामी"];
 
 pub fn rule_pronoun_vowel_length(input: &str) -> Option<Prakriya> {
-    for &correct in PRONOUNS {
-        let hrasva_final = hrasva_helpers::replace_final_dirgha_with_hrasva(correct);
-        if input == hrasva_final {
-            return Some(Prakriya::corrected(
+    let (correct, interim) = match input {
+        "तिमि" => ("तिमी", None),
+        "तीमी" => ("तिमी", Some("")),
+        "तीमि" => ("तिमी", Some("तिमि")),
+        "तिनि" => ("तिनी", None),
+        "तीनी" => ("तिनी", Some("")),
+        "तीनि" => ("तिनी", Some("तिनि")),
+        "यिनि" => ("यिनी", None),
+        "यीनी" => ("यिनी", Some("")),
+        "यीनि" => ("यिनी", Some("यिनि")),
+        "उनि" => ("उनी", None),
+        "ऊनी" => ("उनी", Some("")),
+        "ऊनि" => ("उनी", Some("उनि")),
+        "हामि" => ("हामी", None),
+        _ => return None,
+    };
+
+    match interim {
+        None => Some(Prakriya::corrected(
+            input,
+            correct,
+            vec![Step::new(
+                Rule::VarnaVinyasNiyam("3(क)(ऊ)-7"),
+                "सर्वनामको अन्त्यमा दीर्घ हुन्छ",
                 input,
                 correct,
-                vec![Step::new(
+            )],
+        )),
+        Some("") => Some(Prakriya::corrected(
+            input,
+            correct,
+            vec![Step::new(
+                Rule::VarnaVinyasNiyam("3(क)(अ)-5"),
+                "एकाक्षरीबाहेक सर्वनामको सुरुमा ह्रस्व इ/उ हुन्छ",
+                input,
+                correct,
+            )],
+        )),
+        Some(mid) => Some(Prakriya::corrected(
+            input,
+            correct,
+            vec![
+                Step::new(
+                    Rule::VarnaVinyasNiyam("3(क)(अ)-5"),
+                    "एकाक्षरीबाहेक सर्वनामको सुरुमा ह्रस्व इ/उ हुन्छ",
+                    input,
+                    mid,
+                ),
+                Step::new(
                     Rule::VarnaVinyasNiyam("3(क)(ऊ)-7"),
                     "सर्वनामको अन्त्यमा दीर्घ हुन्छ",
-                    input,
+                    mid,
                     correct,
-                )],
-            ));
-        }
-
-        if let Some(wrong_start) = hrasva_helpers::pronoun_wrong_dirgha_start(correct) {
-            if input == wrong_start {
-                return Some(Prakriya::corrected(
-                    input,
-                    correct,
-                    vec![Step::new(
-                        Rule::VarnaVinyasNiyam("3(क)(अ)-5"),
-                        "एकाक्षरीबाहेक सर्वनामको सुरुमा ह्रस्व इ/उ हुन्छ",
-                        input,
-                        correct,
-                    )],
-                ));
-            }
-
-            let wrong_both = hrasva_helpers::replace_final_dirgha_with_hrasva(&wrong_start);
-            if input == wrong_both {
-                let interim = hrasva_helpers::replace_final_dirgha_with_hrasva(correct);
-                return Some(Prakriya::corrected(
-                    input,
-                    correct,
-                    vec![
-                        Step::new(
-                            Rule::VarnaVinyasNiyam("3(क)(अ)-5"),
-                            "एकाक्षरीबाहेक सर्वनामको सुरुमा ह्रस्व इ/उ हुन्छ",
-                            input,
-                            &interim,
-                        ),
-                        Step::new(
-                            Rule::VarnaVinyasNiyam("3(क)(ऊ)-7"),
-                            "सर्वनामको अन्त्यमा दीर्घ हुन्छ",
-                            &interim,
-                            correct,
-                        ),
-                    ],
-                ));
-            }
-        }
+                ),
+            ],
+        )),
     }
-
-    None
 }
 
 pub fn rule_initial_adjective_hrasva(input: &str) -> Option<Prakriya> {
+    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if rule_protected_input(input) {
         return None;
     }
-
-    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if !lexically_supported(&output) || !hrasva_helpers::is_initial_hrasva_adjective(&output) {
         return None;
     }
@@ -556,11 +561,10 @@ pub fn rule_initial_adjective_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_initial_number_hrasva(input: &str) -> Option<Prakriya> {
+    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if rule_protected_input(input) {
         return None;
     }
-
-    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if !lexically_supported(&output) || !hrasva_helpers::is_initial_hrasva_number(&output) {
         return None;
     }
@@ -578,11 +582,10 @@ pub fn rule_initial_number_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_initial_avyaya_hrasva(input: &str) -> Option<Prakriya> {
+    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if rule_protected_input(input) {
         return None;
     }
-
-    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if !lexically_supported(&output) || !hrasva_helpers::is_initial_hrasva_avyaya(&output) {
         return None;
     }
@@ -603,11 +606,10 @@ pub fn rule_initial_avyaya_hrasva(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_initial_onomatopoeic_hrasva(input: &str) -> Option<Prakriya> {
+    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if rule_protected_input(input) {
         return None;
     }
-
-    let output = hrasva_helpers::initial_dirgha_to_hrasva(input)?;
     if !lexically_supported(&output) || !hrasva_helpers::is_initial_hrasva_onomatopoeic(&output) {
         return None;
     }

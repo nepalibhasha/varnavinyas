@@ -27,7 +27,7 @@ fn is_numeric_token(word: &str) -> bool {
 }
 
 fn lexically_supported(word: &str, lex: &varnavinyas_kosha::Kosha) -> bool {
-    lex.contains(word) || lex.lookup(word).is_some()
+    lex.lookup(word).is_some() || lex.contains(word)
 }
 
 fn has_known_compound_split(word: &str, lex: &varnavinyas_kosha::Kosha) -> bool {
@@ -53,23 +53,37 @@ fn has_known_compound_split(word: &str, lex: &varnavinyas_kosha::Kosha) -> bool 
 }
 
 fn has_known_infinitive_candidate(stem: &str, lex: &varnavinyas_kosha::Kosha) -> bool {
-    let mut candidates = Vec::new();
+    let mut buf = String::with_capacity(stem.len() + 9);
+    buf.push_str(stem);
 
     if stem.ends_with('्') {
-        candidates.push(format!("{stem}नु"));
+        buf.push_str("नु");
+        if lexically_supported(&buf, lex) {
+            return true;
+        }
     } else {
-        candidates.push(format!("{stem}नु"));
-        candidates.push(format!("{stem}्नु"));
+        buf.push_str("नु");
+        if lexically_supported(&buf, lex) {
+            return true;
+        }
+        buf.truncate(stem.len());
+        buf.push_str("्नु");
+        if lexically_supported(&buf, lex) {
+            return true;
+        }
     }
 
     if stem.ends_with('ा') {
-        candidates.push(format!("{stem}उनु"));
-        candidates.push(format!("{stem}इनु"));
+        for tail in ["उनु", "इनु"] {
+            buf.truncate(stem.len());
+            buf.push_str(tail);
+            if lexically_supported(&buf, lex) {
+                return true;
+            }
+        }
     }
 
-    candidates
-        .into_iter()
-        .any(|candidate| lexically_supported(&candidate, lex))
+    false
 }
 
 fn has_supported_productive_verb_form(word: &str, lex: &varnavinyas_kosha::Kosha) -> bool {
@@ -103,13 +117,13 @@ fn has_supported_productive_verb_form(word: &str, lex: &varnavinyas_kosha::Kosha
 }
 
 fn should_offer_nearby_suggestion(word: &str, suggestion: &str) -> bool {
-    let word_chars: Vec<char> = word.chars().collect();
-    let suggestion_chars: Vec<char> = suggestion.chars().collect();
-    if word_chars.is_empty() || suggestion_chars.is_empty() {
+    let Some(w_first) = word.chars().next() else {
         return false;
-    }
-
-    word_chars.first() == suggestion_chars.first() && word_chars.last() == suggestion_chars.last()
+    };
+    let Some(s_first) = suggestion.chars().next() else {
+        return false;
+    };
+    w_first == s_first && word.chars().next_back() == suggestion.chars().next_back()
 }
 
 fn is_bhayeko_colloquial_contraction(word: &str) -> bool {
@@ -129,14 +143,22 @@ fn is_bhayeko_colloquial_contraction(word: &str) -> bool {
 /// forms (including common misspellings like राजनैतिक). Academy correction
 /// rules are authoritative and must override lexicon presence.
 pub(crate) fn check_word_impl(word: &str) -> Option<Diagnostic> {
-    if word.is_empty() {
+    if word.is_empty() || is_numeric_token(word) {
         return None;
     }
-    if is_numeric_token(word) {
+    let rules = check_word_rules(word);
+    check_word_impl_with_rules(word, rules)
+}
+
+pub(crate) fn check_word_impl_with_rules(
+    word: &str,
+    rules: Option<Diagnostic>,
+) -> Option<Diagnostic> {
+    if word.is_empty() || is_numeric_token(word) {
         return None;
     }
 
-    if let Some(diagnostic) = check_word_rules(word) {
+    if let Some(diagnostic) = rules {
         return Some(diagnostic);
     }
 

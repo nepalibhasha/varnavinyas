@@ -8,11 +8,11 @@ use varnavinyas_kosha::kosha;
 // 3(ग)(उ) 'क्ष/क्षे/क्ष्य' र 'छ/छे/छ्य' को प्रयोग
 // -----------------------------------------------------------------------------
 pub fn rule_ksha_chhya(input: &str) -> Option<Prakriya> {
-    let kosha = kosha();
-    if kosha.contains(input) {
+    if !input.contains("क्ष") && !input.contains('छ') && !input.contains("च्छ") {
         return None;
     }
-    if !input.contains("क्ष") && !input.contains('छ') && !input.contains("च्छ") {
+    let kosha = kosha();
+    if kosha.contains(input) {
         return None;
     }
     const SUBS: &[(&str, &str)] = &[

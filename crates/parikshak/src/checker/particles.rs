@@ -1,16 +1,20 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
 use varnavinyas_shabda::{Origin, classify, has_supported_analysis};
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory};
-use crate::tokenizer::{AnalyzedToken, should_prefer_whole_word_over_short_nipat_split};
+use crate::tokenizer::{
+    AnalyzedToken, is_devanagari_word_text, is_numeric_text, lazy_analyzed_surface,
+    should_prefer_whole_word_over_short_nipat_split,
+};
 
 use super::common::is_word_boundary;
 use super::padayog_rules::PADAYOG_PADABIYOG_RULES;
 
 const WORD_BOUND_NIPAT_SPLIT_TOKENS: &[&str] = &["चाहिँ", "झैँ", "नै", "पो", "नि", "त", "ल"];
+const WORD_BOUND_NIPAT_SPLIT_TAILS: &[&str] = &["ाहिँ", "ैँ", "ै", "ो", "ि", "त", "ल"];
 const SENTENCE_BOUND_NIPAT_REFERENCE_TOKENS: &[&str] = &[
     "अँ",
     "अरे",
@@ -36,14 +40,14 @@ const SENTENCE_BOUND_NIPAT_REFERENCE_TOKENS: &[&str] = &[
 const SENTENCE_BOUND_NIPAT_SPLIT_TOKENS: &[&str] =
     &["अरे", "क्या", "क्यार", "खै", "नाइँ", "यारे", "सके", "हगि"];
 
-fn suffix_left_candidates<'a>(token: &'a str, suffix: &str) -> Vec<&'a str> {
-    let mut candidates = Vec::new();
-    let token_len = token.chars().count();
-    let suffix_len = suffix.chars().count();
+fn suffix_left_candidates<'a>(token: &'a str, suffix: &str) -> [Option<&'a str>; 2] {
+    let mut candidates = [None; 2];
+    let mut len = 0;
 
     if let Some(left) = token.strip_suffix(suffix) {
         if !left.is_empty() {
-            candidates.push(left);
+            candidates[len] = Some(left);
+            len += 1;
         }
     }
 
@@ -56,11 +60,13 @@ fn suffix_left_candidates<'a>(token: &'a str, suffix: &str) -> Vec<&'a str> {
         return candidates;
     }
 
-    if token_len > suffix_len {
-        if let Some(left) = token.strip_suffix(tail) {
-            if !left.is_empty() && left.ends_with(onset) && !candidates.contains(&left) {
-                candidates.push(left);
-            }
+    if let Some(left) = token.strip_suffix(tail) {
+        if !left.is_empty()
+            && left.ends_with(onset)
+            && token.chars().count() > suffix.chars().count()
+            && candidates[0] != Some(left)
+        {
+            candidates[len] = Some(left);
         }
     }
 
@@ -70,7 +76,8 @@ fn suffix_left_candidates<'a>(token: &'a str, suffix: &str) -> Vec<&'a str> {
 pub(super) fn add_nipat_split_diagnostics(
     text: &str,
     tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    analyzed: bool,
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     debug_assert!(
@@ -79,25 +86,35 @@ pub(super) fn add_nipat_split_diagnostics(
             .all(|suffix| SENTENCE_BOUND_NIPAT_REFERENCE_TOKENS.contains(suffix))
     );
 
+    let lex = kosha();
     for token in tokens {
-        if !token.is_devanagari_word() || token.is_numeric() {
+        let src = &text[token.start..token.end];
+        let could_match = WORD_BOUND_NIPAT_SPLIT_TAILS
+            .iter()
+            .any(|tail| src.ends_with(tail))
+            || SENTENCE_BOUND_NIPAT_SPLIT_TOKENS
+                .iter()
+                .any(|suffix| src.ends_with(suffix));
+        if !analyzed && !could_match {
+            continue;
+        }
+        let surface = if analyzed {
+            token.surface()
+        } else {
+            lazy_analyzed_surface(src, lex)
+        };
+        let word = surface.as_ref();
+        if !is_devanagari_word_text(word) || is_numeric_text(word) {
             continue;
         }
 
-        let surface = token.surface();
-        if add_word_bound_nipat_split(
-            surface.as_ref(),
-            token.start,
-            token.end,
-            text,
-            blocked_spans,
-            diagnostics,
-        ) {
+        if add_word_bound_nipat_split(word, token.start, token.end, text, blocked_spans, diagnostics)
+        {
             continue;
         }
 
         let _ = add_sentence_bound_nipat_split(
-            surface.as_ref(),
+            word,
             token.start,
             token.end,
             text,
@@ -112,15 +129,26 @@ fn add_word_bound_nipat_split(
     start: usize,
     end: usize,
     text: &str,
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> bool {
-    if kosha().is_rule_protected(token) || has_tatsam_padanta_halanta_restoration(token) {
+    if !WORD_BOUND_NIPAT_SPLIT_TAILS
+        .iter()
+        .any(|tail| token.ends_with(tail))
+    {
         return false;
     }
 
+    let mut protection_checked = false;
     for &suffix in WORD_BOUND_NIPAT_SPLIT_TOKENS {
-        for left in suffix_left_candidates(token, suffix) {
+        for left in suffix_left_candidates(token, suffix).into_iter().flatten() {
+            if !protection_checked {
+                if kosha().is_rule_protected(token) || has_tatsam_padanta_halanta_restoration(token)
+                {
+                    return false;
+                }
+                protection_checked = true;
+            }
             let normalized_left = normalize_joined_word(left).unwrap_or_else(|| left.to_string());
             if !candidate_is_supported(left) && !candidate_is_supported(&normalized_left) {
                 continue;
@@ -169,9 +197,15 @@ fn add_sentence_bound_nipat_split(
     start: usize,
     end: usize,
     text: &str,
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> bool {
+    if !SENTENCE_BOUND_NIPAT_SPLIT_TOKENS
+        .iter()
+        .any(|suffix| token.ends_with(suffix))
+    {
+        return false;
+    }
     if candidate_is_lexically_attested(token) {
         return false;
     }
@@ -216,7 +250,7 @@ fn push_nipat_diagnostic(
     start: usize,
     end: usize,
     text: &str,
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
     explanation: &str,
     confidence: f32,
@@ -271,12 +305,12 @@ fn has_same_rewrite(diagnostics: &[Diagnostic], span: (usize, usize), correction
 
 fn candidate_is_supported(candidate: &str) -> bool {
     let lex = kosha();
-    lex.contains(candidate) || lex.lookup(candidate).is_some() || has_supported_analysis(candidate)
+    lex.lookup(candidate).is_some() || lex.contains(candidate) || has_supported_analysis(candidate)
 }
 
 fn candidate_is_lexically_attested(candidate: &str) -> bool {
     let lex = kosha();
-    lex.contains(candidate) || lex.lookup(candidate).is_some()
+    lex.lookup(candidate).is_some() || lex.contains(candidate)
 }
 
 fn has_tatsam_padanta_halanta_restoration(token: &str) -> bool {

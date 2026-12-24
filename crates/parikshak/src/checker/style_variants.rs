@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
 
@@ -138,7 +138,7 @@ const STYLE_VARIANT_CORRECTIONS: &[(&str, &str, &str)] = &[
 pub(crate) fn add_style_variant_diagnostics(
     text: &str,
     tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     for &(incorrect, correct, explanation) in STYLE_VARIANT_CORRECTIONS {
@@ -175,7 +175,7 @@ pub(crate) fn add_style_variant_diagnostics(
 fn add_inferred_ko_ka_style_variants(
     text: &str,
     tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     for pair in tokens.windows(2) {

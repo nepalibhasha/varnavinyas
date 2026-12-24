@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
 
@@ -12,7 +12,7 @@ use crate::tokenizer::AnalyzedToken;
 /// because local token-window confidence is too low without sentence/clause parsing.
 pub(crate) fn add_grammar_diagnostics(
     tokens: &[AnalyzedToken],
-    blocked_spans: &HashSet<(usize, usize)>,
+    blocked_spans: &FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     use varnavinyas_vyakaran::MorphAnalyzer;

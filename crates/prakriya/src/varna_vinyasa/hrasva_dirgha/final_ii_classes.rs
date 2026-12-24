@@ -12,7 +12,10 @@ pub(super) struct Entry<'a> {
 }
 
 pub(super) fn lookup(word: &str) -> Option<&'static Entry<'static>> {
-    ENTRIES.iter().find(|entry| entry.word == word)
+    ENTRIES
+        .binary_search_by_key(&word, |entry| entry.word)
+        .ok()
+        .map(|idx| &ENTRIES[idx])
 }
 
 fn parse_inventory(data: &str) -> Vec<Entry<'_>> {
@@ -62,6 +65,7 @@ fn parse_inventory(data: &str) -> Vec<Entry<'_>> {
             explanation,
         });
     }
+    entries.sort_unstable_by_key(|entry| entry.word);
     entries
 }
 

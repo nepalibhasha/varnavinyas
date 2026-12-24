@@ -8,7 +8,7 @@ pub(super) const EXPLANATION: &str =
     "शैक्षणिक व्याकरण (छ): नु, भु, धु, रु, लु अन्त्य भएका सूचीकृत तत्सम शब्दमा उकार ह्रस्व हुन्छ";
 
 pub(super) fn is_reviewed_example(word: &str) -> bool {
-    WORDS.contains(&word)
+    WORDS.binary_search(&word).is_ok()
 }
 
 fn parse_inventory(data: &str) -> Vec<&str> {
@@ -29,6 +29,7 @@ fn parse_inventory(data: &str) -> Vec<&str> {
         );
         words.push(word);
     }
+    words.sort_unstable();
     words
 }
 

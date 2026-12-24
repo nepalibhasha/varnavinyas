@@ -18,6 +18,9 @@ fn is_initial_unit(unit: &str) -> bool {
 /// abbreviation. The span includes the final abbreviation dot, but not an
 /// attached case marker or following punctuation.
 pub fn dotted_abbreviation_spans(text: &str) -> Vec<(usize, usize)> {
+    if !text.as_bytes().contains(&b'.') {
+        return Vec::new();
+    }
     let mut spans = Vec::new();
     let mut covered_until = 0;
     let mut previous = None;

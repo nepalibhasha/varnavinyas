@@ -7,6 +7,9 @@ use varnavinyas_shabda::{Origin, classify};
 // Academy 3(ग)(ई)-ऋ-1: Sanskrit ऋ and consonant+ृ spellings.
 // Validate the corrected lemma's origin; a misspelling may lack origin metadata.
 pub fn rule_ri_kri(input: &str) -> Option<Prakriya> {
+    if !input.starts_with("रि") && !input.contains("्रि") {
+        return None;
+    }
     let lex = kosha();
     if lex.is_rule_protected(input) {
         return None;

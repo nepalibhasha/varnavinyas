@@ -180,8 +180,12 @@ pub(super) fn candidates(
     let lex = kosha();
     let mut out = Vec::new();
     for idx in sentence.start_token..sentence.end_token {
-        let surface = tokens[idx].surface();
-        let Some(entry) = ENTRIES.iter().find(|entry| entry.short == surface) else {
+        if tokens[idx].suffix.is_none()
+            && !matches!(tokens[idx].stem.chars().next_back(), Some('ि' | 'इ'))
+        {
+            continue;
+        }
+        let Some(entry) = ENTRIES.iter().find(|entry| tokens[idx].eq_str(entry.short)) else {
             continue;
         };
         // An attested spelling alone cannot establish either a verb reading or

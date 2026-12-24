@@ -10,6 +10,18 @@ const AJANTA_INVENTORY_DATA: &str =
 
 static AJANTA_INVENTORY: LazyLock<Vec<AjantaInventoryEntry>> =
     LazyLock::new(|| parse_ajanta_inventory(AJANTA_INVENTORY_DATA));
+static IMPERATIVE_FORMS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    let mut forms = Vec::new();
+    for entry in AJANTA_INVENTORY.iter() {
+        if entry.rule_code == "3(ङ)-अजन्त-3" {
+            forms.push(entry.input);
+            forms.push(entry.output);
+        }
+    }
+    forms.sort_unstable();
+    forms.dedup();
+    forms
+});
 
 #[derive(Debug, Clone, Copy)]
 struct AjantaInventoryEntry {
@@ -55,7 +67,8 @@ pub(super) fn rule_ajanta_required(input: &str) -> Option<Prakriya> {
         return None;
     }
 
-    if let Some(entry) = AJANTA_INVENTORY.iter().find(|entry| entry.input == input) {
+    if let Ok(idx) = AJANTA_INVENTORY.binary_search_by_key(&input, |entry| entry.input) {
+        let entry = &AJANTA_INVENTORY[idx];
         return Some(corrected(
             input,
             entry.output.to_string(),
@@ -78,9 +91,7 @@ pub(super) fn rule_ajanta_required(input: &str) -> Option<Prakriya> {
 }
 
 pub(super) fn is_imperative_form(word: &str) -> bool {
-    AJANTA_INVENTORY.iter().any(|entry| {
-        entry.rule_code == "3(ङ)-अजन्त-3" && (entry.input == word || entry.output == word)
-    })
+    IMPERATIVE_FORMS.binary_search(&word).is_ok()
 }
 
 fn ajanta_explanation(rule_code: &str) -> &'static str {
@@ -140,6 +151,7 @@ fn parse_ajanta_inventory(data: &'static str) -> Vec<AjantaInventoryEntry> {
         );
     }
 
+    entries.sort_unstable_by_key(|entry| entry.input);
     entries
 }
 

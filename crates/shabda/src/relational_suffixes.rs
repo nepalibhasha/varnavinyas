@@ -6,8 +6,9 @@ static FORMS: LazyLock<Vec<(&str, AffixKind)>> = LazyLock::new(|| parse(DATA));
 
 pub(crate) fn suffix_kind(form: &str) -> Option<AffixKind> {
     FORMS
-        .iter()
-        .find_map(|&(text, kind)| (text == form).then_some(kind))
+        .binary_search_by_key(&form, |&(text, _)| text)
+        .ok()
+        .map(|idx| FORMS[idx].1)
 }
 
 fn parse(data: &str) -> Vec<(&str, AffixKind)> {
@@ -30,6 +31,7 @@ fn parse(data: &str) -> Vec<(&str, AffixKind)> {
         };
         forms.push((form, kind));
     }
+    forms.sort_unstable_by_key(|&(text, _)| text);
     forms
 }
 

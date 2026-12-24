@@ -51,15 +51,63 @@ pub struct LekhyaDiagnostic {
 /// - Y2: ASCII double quotes instead of proper Nepali usage
 /// - Y3: Common ASCII punctuation misuse in Devanagari text
 pub fn check_punctuation(text: &str) -> Vec<LekhyaDiagnostic> {
+    if text.as_bytes().contains(&b'.') {
+        let abbreviations = crate::dotted_abbreviation_spans(text);
+        check_punctuation_with_abbreviations(text, &abbreviations)
+    } else {
+        check_punctuation_with_abbreviations(text, &[])
+    }
+}
+
+/// Check text for punctuation issues using precomputed dotted abbreviation spans.
+pub fn check_punctuation_with_abbreviations(
+    text: &str,
+    abbreviations: &[(usize, usize)],
+) -> Vec<LekhyaDiagnostic> {
+    const HAS_DOT: u8 = 1 << 0;
+    const HAS_QUOTE: u8 = 1 << 1;
+    const HAS_SLASH: u8 = 1 << 2;
+    const HAS_COMMA: u8 = 1 << 3;
+    const HAS_PAREN: u8 = 1 << 4;
+    const HAS_SPACE_PUNCT: u8 = 1 << 5;
+
+    let mut mask = 0u8;
+    for &b in text.as_bytes() {
+        match b {
+            b'.' => mask |= HAS_DOT,
+            b'"' | b'\'' => mask |= HAS_QUOTE,
+            b'/' => mask |= HAS_SLASH,
+            b',' => mask |= HAS_COMMA | HAS_SPACE_PUNCT,
+            b'(' | b')' => mask |= HAS_PAREN,
+            b'?' | b'!' | b';' => mask |= HAS_SPACE_PUNCT,
+            _ => {}
+        }
+    }
+    if mask == 0 {
+        return Vec::new();
+    }
+
     let mut diagnostics = Vec::new();
 
-    check_period_as_sentence_end(text, &mut diagnostics);
-    check_ellipsis(text, &mut diagnostics);
-    check_quotes(text, &mut diagnostics);
-    check_tiryak_viram_spacing(text, &mut diagnostics);
-    check_aijan_pair_spacing(text, &mut diagnostics);
-    check_parentheses_balance(text, &mut diagnostics);
-    check_spacing(text, &mut diagnostics);
+    if mask & HAS_DOT != 0 {
+        check_period_as_sentence_end(text, abbreviations, &mut diagnostics);
+        check_ellipsis(text, &mut diagnostics);
+    }
+    if mask & HAS_QUOTE != 0 {
+        check_quotes(text, &mut diagnostics);
+    }
+    if mask & HAS_SLASH != 0 {
+        check_tiryak_viram_spacing(text, &mut diagnostics);
+    }
+    if mask & HAS_COMMA != 0 {
+        check_aijan_pair_spacing(text, &mut diagnostics);
+    }
+    if mask & HAS_PAREN != 0 {
+        check_parentheses_balance(text, &mut diagnostics);
+    }
+    if mask & HAS_SPACE_PUNCT != 0 {
+        check_spacing(text, &mut diagnostics);
+    }
 
     // Sort by span start
     diagnostics.sort_by_key(|d| d.span.0);
@@ -112,32 +160,36 @@ fn check_quotes(text: &str, diagnostics: &mut Vec<LekhyaDiagnostic>) {
 /// Y2, Y4, Y13, Y14: Check spacing for ?, !, ;, ,
 /// Standard rule: attached to previous word, followed by space.
 fn check_spacing(text: &str, diagnostics: &mut Vec<LekhyaDiagnostic>) {
-    let chars: Vec<(usize, char)> = text.char_indices().collect();
-    for idx in 0..chars.len() {
-        let (pos, c) = chars[idx];
-        if matches!(c, '?' | '!' | ';' | ',') && has_devanagari_before_pos(text, pos) {
-            // Check if preceded by space (error)
-            if idx > 0 && chars[idx - 1].1.is_whitespace() {
-                let prev_pos = chars[idx - 1].0;
+    for (pos, b) in text.bytes().enumerate() {
+        let c = match b {
+            b'?' | b'!' | b';' | b',' => b as char,
+            _ => continue,
+        };
+        if !has_devanagari_before_pos(text, pos) {
+            continue;
+        }
+        // Check if preceded by space (error)
+        if let Some(prev) = text[..pos].chars().next_back() {
+            if prev.is_whitespace() {
+                let prev_pos = pos - prev.len_utf8();
                 diagnostics.push(LekhyaDiagnostic {
-                    span: (prev_pos, pos + c.len_utf8()),
-                    found: format!(" {}", c),
+                    span: (prev_pos, pos + 1),
+                    found: format!(" {c}"),
                     expected: c.to_string(),
                     rule: "Section 5: punctuation should attach to the previous word",
                 });
             }
+        }
 
-            // Check if missing space after punctuation in running text.
-            if idx + 1 < chars.len() {
-                let next = chars[idx + 1].1;
-                if !next.is_whitespace() && !is_spacing_exempt_follower(next) {
-                    diagnostics.push(LekhyaDiagnostic {
-                        span: (pos, pos + c.len_utf8()),
-                        found: c.to_string(),
-                        expected: format!("{c} "),
-                        rule: "Section 5: punctuation should be followed by a space",
-                    });
-                }
+        // Check if missing space after punctuation in running text.
+        if let Some(next) = text[pos + 1..].chars().next() {
+            if !next.is_whitespace() && !is_spacing_exempt_follower(next) {
+                diagnostics.push(LekhyaDiagnostic {
+                    span: (pos, pos + 1),
+                    found: c.to_string(),
+                    expected: format!("{c} "),
+                    rule: "Section 5: punctuation should be followed by a space",
+                });
             }
         }
     }
@@ -155,8 +207,11 @@ fn is_spacing_exempt_follower(c: char) -> bool {
 /// A period is flagged when it follows Devanagari text and is either at the
 /// end of input or followed by whitespace/newline (i.e., sentence-final position).
 /// Periods after ASCII/Latin text (abbreviations like "Dr.", "U.N.") are ignored.
-fn check_period_as_sentence_end(text: &str, diagnostics: &mut Vec<LekhyaDiagnostic>) {
-    let abbreviations = crate::dotted_abbreviation_spans(text);
+fn check_period_as_sentence_end(
+    text: &str,
+    abbreviations: &[(usize, usize)],
+    diagnostics: &mut Vec<LekhyaDiagnostic>,
+) {
     let bytes = text.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
@@ -441,35 +496,31 @@ fn check_ellipsis(text: &str, diagnostics: &mut Vec<LekhyaDiagnostic>) {
 /// Y12: In विकल्प form, slash should directly join alternatives (e.g., तिमी/उहाँ).
 /// Flag spaces around `/` in Devanagari context.
 fn check_tiryak_viram_spacing(text: &str, diagnostics: &mut Vec<LekhyaDiagnostic>) {
-    let chars: Vec<(usize, char)> = text.char_indices().collect();
-    for idx in 0..chars.len() {
-        let (slash_pos, c) = chars[idx];
-        if c != '/' {
+    for (slash_pos, b) in text.bytes().enumerate() {
+        if b != b'/' {
             continue;
         }
 
-        let has_space_before = idx > 0 && chars[idx - 1].1.is_whitespace();
-        let has_space_after = idx + 1 < chars.len() && chars[idx + 1].1.is_whitespace();
-        if !(has_space_before || has_space_after) {
+        let prev_space = text[..slash_pos]
+            .chars()
+            .next_back()
+            .filter(|ch| ch.is_whitespace());
+        let next_space = text[slash_pos + 1..]
+            .chars()
+            .next()
+            .filter(|ch| ch.is_whitespace());
+        if prev_space.is_none() && next_space.is_none() {
             continue;
         }
 
         if !(has_devanagari_before_pos(text, slash_pos)
-            || has_devanagari_after_pos(text, slash_pos + c.len_utf8()))
+            || has_devanagari_after_pos(text, slash_pos + 1))
         {
             continue;
         }
 
-        let span_start = if has_space_before {
-            chars[idx - 1].0
-        } else {
-            slash_pos
-        };
-        let span_end = if has_space_after {
-            chars[idx + 1].0 + chars[idx + 1].1.len_utf8()
-        } else {
-            slash_pos + c.len_utf8()
-        };
+        let span_start = prev_space.map_or(slash_pos, |ch| slash_pos - ch.len_utf8());
+        let span_end = next_space.map_or(slash_pos + 1, |ch| slash_pos + 1 + ch.len_utf8());
 
         diagnostics.push(LekhyaDiagnostic {
             span: (span_start, span_end),

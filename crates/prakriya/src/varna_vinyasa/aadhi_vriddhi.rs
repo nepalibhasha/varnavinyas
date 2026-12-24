@@ -63,6 +63,9 @@ fn apply_vriddhi(chars: &[char]) -> Option<Vec<char>> {
 
 // आदिवृद्धि-based normalization for `-िक` derivatives when the base lexeme is attested.
 pub fn rule_aadhi_vriddhi(input: &str) -> Option<Prakriya> {
+    if !input.ends_with("िक") && !input.ends_with("इक") {
+        return None;
+    }
     let chars: Vec<char> = input.chars().collect();
     let len = chars.len();
     if len < 3 {

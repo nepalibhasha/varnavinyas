@@ -113,6 +113,9 @@ pub fn collect_rule_hits(input: &str) -> Vec<RuleHit> {
 }
 
 fn suppress_redundant_broad_fallbacks(hits: &mut Vec<RuleHit>) {
+    if hits.len() <= 1 || !hits.iter().any(is_broad_fallback) {
+        return;
+    }
     let preferred_outputs: Vec<String> = hits
         .iter()
         .filter(|hit| !is_broad_fallback(hit))
@@ -130,9 +133,20 @@ fn rule_hits_equivalent(a: &mut RuleHit, b: &mut RuleHit) -> bool {
     a.category == b.category
         && a.kind == b.kind
         && a.prakriya.output == b.prakriya.output
-        && step_signatures(&a.prakriya.steps) == step_signatures(&b.prakriya.steps)
+        && a.prakriya.steps.len() == b.prakriya.steps.len()
+        && a.prakriya
+            .steps
+            .iter()
+            .zip(b.prakriya.steps.iter())
+            .all(|(x, y)| {
+                x.rule == y.rule
+                    && x.description == y.description
+                    && x.before == y.before
+                    && x.after == y.after
+            })
 }
 
+#[cfg(test)]
 fn step_signatures(steps: &[Step]) -> Vec<(crate::model::rule::Rule, &str, &str, &str)> {
     steps
         .iter()

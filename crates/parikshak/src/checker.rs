@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::DiagnosticKind;
@@ -10,7 +10,7 @@ use varnavinyas_shabda::{
 use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence};
 use crate::tokenizer::{
     AnalyzedToken, best_supported_detachment, detachment_candidates,
-    should_prefer_whole_word_over_short_nipat_split, tokenize_analyzed,
+    should_prefer_whole_word_over_short_nipat_split, tokenize_analyzed, tokenize_unanalyzed,
 };
 
 mod arbitration;
@@ -35,10 +35,10 @@ use context::add_context_diagnostics;
 use grammar::add_grammar_diagnostics;
 use orthography_variants::ACCEPTED_ORTHOGRAPHIC_VARIANTS;
 use padayog::{add_generalized_padayog_padabiyog_diagnostics, add_padayog_padabiyog_diagnostics};
-use punctuation::punctuation_diagnostics;
+use punctuation::punctuation_diagnostics_with_abbreviations;
 use style_variants::add_style_variant_diagnostics;
 use tiryak::{add_tiryak_diagnostics, check_word_tiryak};
-use word_level::{check_word_impl, check_word_rules};
+use word_level::{check_word_impl, check_word_impl_with_rules, check_word_rules};
 
 /// Runtime options for `check_text_with_options`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -101,7 +101,9 @@ fn check_word_tagged(word: &str, options: CheckOptions) -> Option<(Diagnostic, D
 
 fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     const MAX_CHECK_WORD_CHARS: usize = 128;
-    if word.is_empty() || word.chars().count() > MAX_CHECK_WORD_CHARS {
+    if word.is_empty()
+        || (word.len() > MAX_CHECK_WORD_CHARS && word.chars().count() > MAX_CHECK_WORD_CHARS)
+    {
         return None;
     }
     if let std::borrow::Cow::Owned(lookup) = varnavinyas_akshar::orthographic_lookup_form(word) {
@@ -132,17 +134,19 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         return check_word_rules(word).map(|diag| (diag, DiagnosticPass::Word));
     }
 
+    let word_rules = check_word_rules(word);
+
     // Explicit Section 4 / whole-word shuddha-table entries, or unattested
     // tokens that a rule corrects directly to an attested headword (e.g.
     // पुस्तीका -> पुस्तिका, पत्रीका -> पत्रिका), take precedence over
     // inflectional analysis of the unstripped token.
-    if let Some(diag) = check_word_rules(word).filter(|d| {
+    if let Some(diag) = word_rules.as_ref().filter(|d| {
         d.category == DiagnosticCategory::ShuddhaTable
             || (!lex.contains(word)
                 && lex.lookup(&d.correction).is_some()
                 && lex.is_correction_target(&d.correction))
     }) {
-        return Some((diag, DiagnosticPass::Word));
+        return Some((diag.clone(), DiagnosticPass::Word));
     }
 
     match resolve_inflected_word(word, lex) {
@@ -152,21 +156,24 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     }
 
     if lex.contains(word) {
-        return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
+        return check_word_impl_with_rules(word, word_rules).map(|diag| (diag, DiagnosticPass::Word));
     }
 
     // A safe whole-word correction beats guessed suffix detachment. Do not
     // promote an unsupported rewrite (e.g. रामकोपनि -> रामकोपनी) over an
     // independently supported case-marker/particle stack.
-    if let Some(diag) =
-        check_word_rules(word).filter(|diag| lex.is_correction_target(&diag.correction))
+    if let Some(diag) = word_rules
+        .as_ref()
+        .filter(|diag| lex.is_correction_target(&diag.correction))
     {
-        return Some((diag, DiagnosticPass::Word));
+        return Some((diag.clone(), DiagnosticPass::Word));
     }
 
+    let mut tried_best_stem: Option<String> = None;
     if let Some((stem, detached)) = best_supported_detachment(word, lex) {
         if should_prefer_whole_word_over_short_nipat_split(&stem, &detached, lex) {
-            return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
+            return check_word_impl_with_rules(word, word_rules)
+                .map(|diag| (diag, DiagnosticPass::Word));
         }
         if let Some(diag) = check_word_impl(&stem) {
             return Some((
@@ -174,19 +181,24 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
                 DiagnosticPass::Word,
             ));
         }
+        tried_best_stem = Some(stem);
     }
 
     let mut ambiguous_fallback = None;
     for (stem, detached) in detachment_candidates(word, lex) {
         if should_prefer_whole_word_over_short_nipat_split(&stem, &detached, lex) {
-            return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
+            return check_word_impl_with_rules(word, word_rules)
+                .map(|diag| (diag, DiagnosticPass::Word));
+        }
+        if tried_best_stem.as_deref() == Some(stem.as_str()) {
+            continue;
         }
         let Some(diag) = check_word_impl(&stem) else {
             continue;
         };
         let candidate = format!("{}{}", diag.correction, detached);
-        if !(lex.contains(&candidate)
-            || lex.lookup(&candidate).is_some()
+        if !(lex.lookup(&candidate).is_some()
+            || lex.contains(&candidate)
             || has_supported_analysis(&candidate))
         {
             continue;
@@ -203,7 +215,7 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         return Some(fallback);
     }
 
-    check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word))
+    check_word_impl_with_rules(word, word_rules).map(|diag| (diag, DiagnosticPass::Word))
 }
 
 enum InflectedResolution {
@@ -307,11 +319,11 @@ fn resolve_inflected_word(word: &str, lex: &varnavinyas_kosha::Kosha) -> Inflect
                                 DiagnosticCategory::Chandrabindu | DiagnosticCategory::ShuddhaTable
                             )
                         {
-                            lex.contains(&candidate)
-                                || lex.lookup(&candidate).is_some()
+                            lex.lookup(&candidate).is_some()
+                                || lex.contains(&candidate)
                                 || has_supported_analysis(&candidate)
                         } else {
-                            lex.contains(&candidate) || lex.lookup(&candidate).is_some()
+                            lex.lookup(&candidate).is_some() || lex.contains(&candidate)
                         };
                 if candidate_supported {
                     return InflectedResolution::Diagnostic(reattach_detached_diagnostic(
@@ -356,8 +368,8 @@ fn resolve_inflected_word(word: &str, lex: &varnavinyas_kosha::Kosha) -> Inflect
                     continue;
                 }
                 let candidate = format!("{}{}", diag.correction, detached);
-                if lex.contains(&candidate)
-                    || lex.lookup(&candidate).is_some()
+                if lex.lookup(&candidate).is_some()
+                    || lex.contains(&candidate)
                     || has_supported_analysis(&candidate)
                 {
                     return InflectedResolution::Diagnostic(reattach_detached_diagnostic(
@@ -435,10 +447,15 @@ fn is_bracketed_abbreviation_token(text: &str, token: &AnalyzedToken) -> bool {
 /// Check full text with runtime options.
 pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnostic> {
     let mut collector = PassCollector::new();
-    let mut blocked_spans: HashSet<(usize, usize)> = HashSet::new();
+    let mut blocked_spans: FxHashSet<(usize, usize)> = FxHashSet::default();
 
     // Word-level checks (suffix-aware: checks stem, spans full token)
-    let tokens = tokenize_analyzed(text);
+    let analyzed = options.grammar;
+    let tokens = if analyzed {
+        tokenize_analyzed(text)
+    } else {
+        tokenize_unanalyzed(text)
+    };
     let abbreviations = varnavinyas_lekhya::dotted_abbreviation_spans(text);
     for &(start, end) in &abbreviations {
         let abbr = &text[start..end];
@@ -481,13 +498,14 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
     }
 
     collector.run_pass(DiagnosticPass::Tiryak, |diagnostics| {
-        add_tiryak_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
+        add_tiryak_diagnostics(text, &tokens, analyzed, &mut blocked_spans, diagnostics);
     });
     collector.run_pass(DiagnosticPass::Padayog, |diagnostics| {
-        add_padayog_padabiyog_diagnostics(text, &mut blocked_spans, diagnostics);
+        add_padayog_padabiyog_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
         add_generalized_padayog_padabiyog_diagnostics(
             text,
             &tokens,
+            analyzed,
             &mut blocked_spans,
             diagnostics,
         );
@@ -522,7 +540,12 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
 
     collector.extend_pass(
         DiagnosticPass::Punctuation,
-        punctuation_diagnostics(text, punctuation_kind, punctuation_confidence),
+        punctuation_diagnostics_with_abbreviations(
+            text,
+            &abbreviations,
+            punctuation_kind,
+            punctuation_confidence,
+        ),
     );
     collector.resolve_overlaps();
 

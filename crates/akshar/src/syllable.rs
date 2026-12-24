@@ -185,6 +185,131 @@ pub fn split_aksharas(text: &str) -> Vec<Akshara> {
     aksharas
 }
 
+/// Zero-allocation check equivalent to `split_aksharas(text).len() >= min_count`.
+pub fn has_at_least_n_aksharas(text: &str, min_count: usize) -> bool {
+    if min_count == 0 {
+        return true;
+    }
+
+    struct TypeCursor<'a> {
+        chars: std::str::Chars<'a>,
+        buf: [Option<Option<CharType>>; 4],
+        head: usize,
+        len: usize,
+    }
+
+    impl<'a> TypeCursor<'a> {
+        fn new(text: &'a str) -> Self {
+            Self {
+                chars: text.chars(),
+                buf: [None; 4],
+                head: 0,
+                len: 0,
+            }
+        }
+
+        fn peek(&mut self, offset: usize) -> Option<CharType> {
+            while self.len <= offset {
+                let Some(ch) = self.chars.next() else {
+                    return None;
+                };
+                let slot = (self.head + self.len) % 4;
+                self.buf[slot] = Some(devanagari::classify(ch).map(|dc| dc.char_type));
+                self.len += 1;
+            }
+            let slot = (self.head + offset) % 4;
+            self.buf[slot].flatten()
+        }
+
+        fn has_char(&mut self, offset: usize) -> bool {
+            while self.len <= offset {
+                let Some(ch) = self.chars.next() else {
+                    return false;
+                };
+                let slot = (self.head + self.len) % 4;
+                self.buf[slot] = Some(devanagari::classify(ch).map(|dc| dc.char_type));
+                self.len += 1;
+            }
+            true
+        }
+
+        fn advance(&mut self, n: usize) {
+            for _ in 0..n {
+                if self.len > 0 {
+                    self.head = (self.head + 1) % 4;
+                    self.len -= 1;
+                } else if self.chars.next().is_none() {
+                    break;
+                }
+            }
+        }
+    }
+
+    let mut cur = TypeCursor::new(text);
+    let mut count = 0usize;
+
+    while cur.has_char(0) {
+        match cur.peek(0) {
+            Some(CharType::Vyanjan) => {
+                cur.advance(1);
+                while cur.peek(0) == Some(CharType::Halanta) {
+                    if cur.peek(1) == Some(CharType::Vyanjan) {
+                        cur.advance(2);
+                    } else {
+                        cur.advance(1);
+                        break;
+                    }
+                }
+                if cur.peek(0) == Some(CharType::Matra) {
+                    cur.advance(1);
+                }
+                if cur.peek(0) == Some(CharType::Nukta) {
+                    cur.advance(1);
+                }
+                while cur.peek(0) == Some(CharType::Vyanjan)
+                    && cur.peek(1) == Some(CharType::Halanta)
+                    && cur.peek(2) == Some(CharType::Vyanjan)
+                    && cur.peek(3) != Some(CharType::Halanta)
+                {
+                    cur.advance(2);
+                }
+                while matches!(
+                    cur.peek(0),
+                    Some(CharType::Shirbindu | CharType::Chandrabindu | CharType::Visarga)
+                ) {
+                    cur.advance(1);
+                }
+                count += 1;
+            }
+            Some(CharType::Svar) => {
+                cur.advance(1);
+                while matches!(
+                    cur.peek(0),
+                    Some(CharType::Shirbindu | CharType::Chandrabindu | CharType::Visarga)
+                ) {
+                    cur.advance(1);
+                }
+                count += 1;
+            }
+            Some(CharType::Shirbindu | CharType::Chandrabindu | CharType::Visarga) => {
+                cur.advance(1);
+                if count == 0 {
+                    count = 1;
+                }
+            }
+            _ => {
+                cur.advance(1);
+                count += 1;
+            }
+        }
+        if count >= min_count {
+            return true;
+        }
+    }
+
+    count >= min_count
+}
+
 fn char_type_at(chars: &[(usize, char)], idx: usize) -> Option<CharType> {
     devanagari::classify(chars[idx].1).map(|dc| dc.char_type)
 }

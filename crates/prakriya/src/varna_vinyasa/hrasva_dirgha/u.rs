@@ -62,11 +62,10 @@ pub const SPEC_SUFFIX_FAMILY_PRESERVES_DIRGHA: RuleSpec = RuleSpec {
 };
 
 pub fn rule_initial_tatsam_dirgha(input: &str) -> Option<Prakriya> {
+    let output = hrasva_helpers::initial_hrasva_to_dirgha(input)?;
     if rule_su_prefix_preserves_dirgha(input).is_some() {
         return None;
     }
-
-    let output = hrasva_helpers::initial_hrasva_to_dirgha(input)?;
     let kosha = varnavinyas_kosha::kosha();
 
     if kosha.contains(input) || !kosha.contains(&output) {
@@ -150,6 +149,9 @@ pub fn rule_prefixed_tatsam_dirgha(input: &str) -> Option<Prakriya> {
         "अ",
     ];
 
+    if !input.contains(['ि', 'ु', 'इ', 'उ']) {
+        return None;
+    }
     if rule_su_prefix_preserves_dirgha(input).is_some() {
         return None;
     }
@@ -210,6 +212,10 @@ pub fn rule_suffix_preserves_dirgha(input: &str) -> Option<Prakriya> {
         ("पुर्वीय", "पूर्वीय", "प्रत्यय -ईय ले दीर्घ: पूर्व + ईय = पूर्वीय"),
     ];
 
+    let is_known_correction = KNOWN_CORRECTIONS.iter().any(|&(wrong, _, _)| input == wrong);
+    if !is_known_correction && !input.ends_with("िय") && !input.ends_with("िन") {
+        return None;
+    }
     for &(wrong, correct, desc) in KNOWN_CORRECTIONS {
         if input == wrong {
             return Some(Prakriya::corrected(
@@ -274,6 +280,9 @@ pub fn rule_suffix_family_preserves_dirgha(input: &str) -> Option<Prakriya> {
         ("िभाव", "ीभाव"),
     ];
 
+    if !SUFFIX_PATTERNS.iter().any(|&(wrong, _)| input.ends_with(wrong)) {
+        return None;
+    }
     let lex = varnavinyas_kosha::kosha();
     if lex.contains(input) {
         return None;

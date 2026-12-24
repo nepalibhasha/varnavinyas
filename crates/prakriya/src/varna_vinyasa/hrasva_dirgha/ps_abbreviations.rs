@@ -45,16 +45,24 @@ struct AbbreviationEntry {
 
 static ENTRIES: LazyLock<Vec<AbbreviationEntry>> = LazyLock::new(|| parse_inventory(DATA));
 
+#[inline]
+fn fold_vowel_char(ch: char) -> char {
+    match ch {
+        'ी' => 'ि',
+        'ू' => 'ु',
+        'ई' => 'इ',
+        'ऊ' => 'उ',
+        other => other,
+    }
+}
+
+#[inline]
+fn eq_folded(word: &str, folded: &str) -> bool {
+    word.len() == folded.len() && word.chars().map(fold_vowel_char).eq(folded.chars())
+}
+
 fn fold_vowel_length(word: &str) -> String {
-    word.chars()
-        .map(|ch| match ch {
-            'ी' => 'ि',
-            'ू' => 'ु',
-            'ई' => 'इ',
-            'ऊ' => 'उ',
-            other => other,
-        })
-        .collect()
+    word.chars().map(fold_vowel_char).collect()
 }
 
 fn parse_inventory(data: &'static str) -> Vec<AbbreviationEntry> {
@@ -111,13 +119,13 @@ pub fn is_reviewed_joined(word: &str) -> bool {
 }
 
 pub fn is_joined_variant(word: &str) -> bool {
-    let folded = fold_vowel_length(word);
-    ENTRIES.iter().any(|entry| entry.joined_folded == folded)
+    ENTRIES.iter().any(|entry| eq_folded(word, &entry.joined_folded))
 }
 
 pub fn rule_ps_abbreviation_hrasva(input: &str) -> Option<Prakriya> {
-    let folded = fold_vowel_length(input);
-    let entry = ENTRIES.iter().find(|entry| entry.joined_folded == folded)?;
+    let entry = ENTRIES
+        .iter()
+        .find(|entry| eq_folded(input, &entry.joined_folded))?;
     if input == entry.joined {
         return None;
     }
@@ -141,10 +149,15 @@ pub fn rule_ps_abbreviation_hrasva(input: &str) -> Option<Prakriya> {
 /// Returns `None` for already canonical dotted forms and for unreviewed abbreviations
 /// (such as Nepali/Sanskrit `त्रि.वि.` or `वि.सं.`).
 pub fn normalize_dotted_abbreviation(abbr: &str) -> Option<&'static str> {
-    let folded = fold_vowel_length(abbr);
-    let entry = ENTRIES
-        .iter()
-        .find(|entry| entry.dotted_folded.as_deref() == Some(folded.as_str()))?;
+    if !abbr.as_bytes().contains(&b'.') {
+        return None;
+    }
+    let entry = ENTRIES.iter().find(|entry| {
+        entry
+            .dotted_folded
+            .as_deref()
+            .is_some_and(|folded| eq_folded(abbr, folded))
+    })?;
     let canonical = entry.dotted?;
     if abbr == canonical {
         None

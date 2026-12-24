@@ -137,28 +137,64 @@ fn resolve_tagged_overlaps(diagnostics: &mut Vec<Diagnostic>, passes: &mut Vec<D
 }
 
 fn resolve_span_overlaps(diagnostics: &mut Vec<Diagnostic>, passes: &mut Vec<DiagnosticPass>) {
+    if diagnostics.len() <= 1 {
+        return;
+    }
     let mut remove = vec![false; diagnostics.len()];
 
-    for i in 0..diagnostics.len() {
-        if remove[i] {
-            continue;
-        }
-        for j in (i + 1)..diagnostics.len() {
-            if remove[j] {
+    if diagnostics.len() <= 16 {
+        for i in 0..diagnostics.len() {
+            if remove[i] {
                 continue;
             }
+            for j in (i + 1)..diagnostics.len() {
+                if remove[j] {
+                    continue;
+                }
 
-            let left = Candidate::new(&diagnostics[i], passes[i]);
-            let right = Candidate::new(&diagnostics[j], passes[j]);
-            let Some(winner) = overlap_winner(left, right) else {
+                let left = Candidate::new(&diagnostics[i], passes[i]);
+                let right = Candidate::new(&diagnostics[j], passes[j]);
+                let Some(winner) = overlap_winner(left, right) else {
+                    continue;
+                };
+
+                if winner == 0 {
+                    remove[j] = true;
+                } else {
+                    remove[i] = true;
+                    break;
+                }
+            }
+        }
+    } else {
+        let mut order: Vec<usize> = (0..diagnostics.len()).collect();
+        order.sort_by_key(|&idx| diagnostics[idx].span.0);
+        for a_pos in 0..order.len() {
+            let i = order[a_pos];
+            if remove[i] {
                 continue;
-            };
+            }
+            let end_i = diagnostics[i].span.1;
+            for &j in &order[(a_pos + 1)..] {
+                if diagnostics[j].span.0 >= end_i {
+                    break;
+                }
+                if remove[j] {
+                    continue;
+                }
 
-            if winner == 0 {
-                remove[j] = true;
-            } else {
-                remove[i] = true;
-                break;
+                let left = Candidate::new(&diagnostics[i], passes[i]);
+                let right = Candidate::new(&diagnostics[j], passes[j]);
+                let Some(winner) = overlap_winner(left, right) else {
+                    continue;
+                };
+
+                if winner == 0 {
+                    remove[j] = true;
+                } else {
+                    remove[i] = true;
+                    break;
+                }
             }
         }
     }
@@ -307,6 +343,9 @@ fn merge_same_replacement_diagnostics(
     diagnostics: &mut Vec<Diagnostic>,
     passes: &mut Vec<DiagnosticPass>,
 ) {
+    if diagnostics.len() <= 1 {
+        return;
+    }
     let mut merged: Vec<Diagnostic> = Vec::with_capacity(diagnostics.len());
     let mut merged_passes: Vec<DiagnosticPass> = Vec::with_capacity(passes.len());
 

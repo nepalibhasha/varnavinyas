@@ -1,6 +1,7 @@
 //! Reviewed personal middle-name and surname inventory for PS-Saisanik 5(अ)(ञ).
-use std::collections::HashSet;
 use std::sync::LazyLock;
+
+use rustc_hash::FxHashSet;
 
 use super::helpers::VIBHAKTI_TOKENS;
 
@@ -9,15 +10,15 @@ const DATA: &str =
 const ALLOWED_SOURCES: &[&str] = &["PS-Saisanik:5(अ)(ञ)", "Editorial:personal-name-components"];
 
 struct NameComponents {
-    middle_names: HashSet<&'static str>,
-    surnames: HashSet<&'static str>,
+    middle_names: FxHashSet<&'static str>,
+    surnames: FxHashSet<&'static str>,
 }
 
 static COMPONENTS: LazyLock<NameComponents> = LazyLock::new(|| parse(DATA));
 
 fn parse(data: &'static str) -> NameComponents {
-    let mut middle_names = HashSet::new();
-    let mut surnames = HashSet::new();
+    let mut middle_names = FxHashSet::default();
+    let mut surnames = FxHashSet::default();
     for (line_number, [role, token, source, _status]) in
         varnavinyas_types::parse_reviewed_tsv_rows::<4>(data, "role\ttoken\tsource\treview_status")
     {

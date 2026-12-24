@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
 
@@ -6,24 +6,27 @@ use crate::diagnostic::{Diagnostic, DiagnosticCategory};
 use crate::tokenizer::AnalyzedToken;
 
 use super::super::arbitration::overlaps_existing_span;
-use super::super::common::{is_devanagari_word, is_numeric_segment, is_word_boundary};
+use super::super::common::is_word_boundary;
 use super::super::particles::add_nipat_split_diagnostics;
 use super::helpers::{
-    PADABIYOG_VIBHAKTI_NAMAYOGI_SPLIT_TOKENS, candidate_is_authoritative_headword,
+    PADABIYOG_VIBHAKTI_NAMAYOGI_SPLIT_TOKENS, SegInfo, candidate_is_authoritative_headword,
     candidate_supports_sarthak_dwitva_base, has_same_rewrite, normalize_joined_word,
-    plausible_vibhakti_attached_left, split_exact_reduplication, token_segments,
+    plausible_vibhakti_attached_left, split_exact_reduplication,
 };
 
 pub(super) fn add_generalized_padabiyog_subrule_2_vibhakti_pachhi_namayogi_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    for (seg, start, end) in token_segments(text, tokens) {
-        if !is_devanagari_word(seg) || is_numeric_segment(seg) {
+    for seg_info in segments {
+        if !seg_info.is_deva || seg_info.is_num {
             continue;
         }
+        let seg = seg_info.text;
+        let start = seg_info.start;
+        let end = seg_info.end;
 
         let mut suggestion = None;
         for &suffix in PADABIYOG_VIBHAKTI_NAMAYOGI_SPLIT_TOKENS {
@@ -76,91 +79,61 @@ pub(super) fn add_generalized_padabiyog_subrule_2_vibhakti_pachhi_namayogi_split
 
 pub(super) fn add_generalized_padabiyog_subrule_3_lagi_nimti_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    add_generalized_padabiyog_vibhakti_split(text, tokens, blocked_spans, diagnostics);
+    add_generalized_padabiyog_vibhakti_split(text, segments, blocked_spans, diagnostics);
 }
 
 pub(super) fn add_generalized_padabiyog_subrule_4_nipat_split(
     text: &str,
     tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    analyzed: bool,
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    add_nipat_split_diagnostics(text, tokens, blocked_spans, diagnostics);
+    add_nipat_split_diagnostics(text, tokens, analyzed, blocked_spans, diagnostics);
 }
 
-pub(super) fn add_generalized_padabiyog_subrule_6_aspect_split(
+pub(super) fn add_generalized_padabiyog_verb_complex_splits(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     add_generalized_padabiyog_verb_complex_split(
         text,
-        tokens,
+        segments,
         blocked_spans,
         diagnostics,
         true,
-        false,
-        false,
-    );
-}
-
-pub(super) fn add_generalized_padabiyog_subrule_7_ne_cha_split(
-    text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    add_generalized_padabiyog_verb_complex_split(
-        text,
-        tokens,
-        blocked_spans,
-        diagnostics,
-        false,
         true,
-        false,
-    );
-}
-
-pub(super) fn add_generalized_padabiyog_subrule_9_nu_n_pachhi_kriya_split(
-    text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    add_generalized_padabiyog_verb_complex_split(
-        text,
-        tokens,
-        blocked_spans,
-        diagnostics,
-        false,
-        false,
         true,
     );
 }
 
 pub(super) fn add_generalized_padabiyog_subrule_10_sarthak_dwitva_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    for (token, start, end) in token_segments(text, tokens) {
-        if !is_devanagari_word(token) || is_numeric_segment(token) {
+    for seg_info in segments {
+        if !seg_info.is_deva || seg_info.is_num {
             continue;
         }
-        if candidate_is_authoritative_headword(token) {
-            continue;
-        }
+        let token = seg_info.text;
+        let start = seg_info.start;
+        let end = seg_info.end;
 
         let Some((left, right)) = split_exact_reduplication(token) else {
             continue;
         };
         if left != right {
+            continue;
+        }
+        if candidate_is_authoritative_headword(token) {
             continue;
         }
 
@@ -200,15 +173,21 @@ pub(super) fn add_generalized_padabiyog_subrule_10_sarthak_dwitva_split(
 
 fn add_generalized_padabiyog_vibhakti_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     // 3(घ)-पदवियोग-३: लागि, निम्ति र दुईओटा विभक्ति एकै ठाउँमा आएमा छुट्याएर
-    for (seg, start, end) in token_segments(text, tokens) {
-        if !is_devanagari_word(seg) {
+    for seg_info in segments {
+        if !seg_info.is_deva {
             continue;
         }
+        let seg = seg_info.text;
+        if !matches!(seg.chars().next_back(), Some('ि' | 'ा')) {
+            continue;
+        }
+        let start = seg_info.start;
+        let end = seg_info.end;
 
         let suggestion = if let Some(prefix) = seg.strip_suffix("लागि") {
             if prefix.chars().count() >= 2 {
@@ -269,8 +248,8 @@ fn add_generalized_padabiyog_vibhakti_split(
 
 fn add_generalized_padabiyog_verb_complex_split(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
     include_aspect: bool,
     include_ne_future: bool,
@@ -294,10 +273,19 @@ fn add_generalized_padabiyog_verb_complex_split(
     ];
     const MODAL_SUFFIXES: &[&str] = &["सक्छन्", "सक्छु", "सक्छौ", "सक्छ", "सक्दैन"];
 
-    for (seg, start, end) in token_segments(text, tokens) {
-        if !is_devanagari_word(seg) {
+    for seg_info in segments {
+        if !seg_info.is_deva {
             continue;
         }
+        let seg = seg_info.text;
+        if !matches!(
+            seg.chars().next_back(),
+            Some('्' | 'न' | 'ौ' | 'ु' | 'छ' | 'ए' | 'ो' | 'ई' | 'इ' | 'ं')
+        ) {
+            continue;
+        }
+        let start = seg_info.start;
+        let end = seg_info.end;
 
         let mut candidate: Option<(String, &'static str)> = None;
 

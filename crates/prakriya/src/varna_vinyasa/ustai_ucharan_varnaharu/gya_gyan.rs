@@ -9,11 +9,11 @@ use varnavinyas_shabda::{Origin, classify};
 // 3(ग)(ऊ) 'ज्ञ', 'ग्या', 'ग्याँ' को प्रयोग
 // -----------------------------------------------------------------------------
 pub fn rule_gya_gyan(input: &str) -> Option<Prakriya> {
-    let kosha = kosha();
-    if kosha.is_rule_protected(input) {
+    if !input.contains("ग्य") {
         return None;
     }
-    if !input.contains("ग्य") {
+    let kosha = kosha();
+    if kosha.is_rule_protected(input) {
         return None;
     }
     const SUBS: &[(&str, &str)] = &[("ग्याँ", "ज्ञा"), ("ग्या", "ज्ञा"), ("ग्य", "ज्ञ")];

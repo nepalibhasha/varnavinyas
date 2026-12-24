@@ -6,6 +6,11 @@ use varnavinyas_kosha::{kosha, part_of_speech};
 const LINKING_FORMS: &str = include_str!("../../../data/rule_inventories/verb_linking_forms.tsv");
 static IRREGULAR_LINKS: LazyLock<Vec<(&str, &str)>> =
     LazyLock::new(|| parse_linking_forms(LINKING_FORMS));
+static RAHNU_IS_VERB: LazyLock<bool> = LazyLock::new(|| {
+    kosha()
+        .lookup("रहनु")
+        .is_some_and(|entry| part_of_speech::is_verb(entry.pos))
+});
 
 fn parse_linking_forms(data: &str) -> Vec<(&str, &str)> {
     let mut rows = Vec::new();
@@ -33,6 +38,7 @@ fn parse_linking_forms(data: &str) -> Vec<(&str, &str)> {
         );
         rows.push((linking_form, infinitive));
     }
+    rows.sort_unstable_by_key(|&(form, _)| form);
     rows
 }
 
@@ -57,7 +63,31 @@ pub struct ProgressiveAnalysis {
 /// dictionary verb metadata. This does not infer tense, agreement, or outer
 /// case/particle suffixes. Those suffixes belong to the existing affix analysis.
 pub fn has_supported_progressive_form(word: &str) -> bool {
-    analyze_progressive(word).is_some()
+    let Some((linked_stem, _auxiliary_form)) = ["रहेको", "रहेकी", "रहेका"]
+        .iter()
+        .find_map(|ending| word.strip_suffix(ending).map(|stem| (stem, *ending)))
+    else {
+        return false;
+    };
+    let Some(stem) = linked_stem
+        .strip_suffix('ि')
+        .or_else(|| linked_stem.strip_suffix('इ'))
+    else {
+        return false;
+    };
+    if !*RAHNU_IS_VERB {
+        return false;
+    }
+    let mut buf = String::new();
+    if supported_infinitive_buf(linked_stem, stem, &mut buf).is_some() {
+        return true;
+    }
+    let (Some(neg_linked), Some(neg_stem)) =
+        (linked_stem.strip_prefix('न'), stem.strip_prefix('न'))
+    else {
+        return false;
+    };
+    supported_infinitive_buf(neg_linked, neg_stem, &mut buf).is_some()
 }
 
 /// Identify the main linking form and रहनु auxiliary using verb headwords.
@@ -70,22 +100,24 @@ pub fn analyze_progressive(word: &str) -> Option<ProgressiveAnalysis> {
     let stem = linked_stem
         .strip_suffix('ि')
         .or_else(|| linked_stem.strip_suffix('इ'))?;
-    let lex = kosha();
-    if !lex
-        .lookup("रहनु")
-        .is_some_and(|entry| part_of_speech::is_verb(entry.pos))
-    {
+    if !*RAHNU_IS_VERB {
         return None;
     }
 
-    let (main_lemma, negative) = if let Some(lemma) = supported_infinitive(linked_stem, stem) {
-        (lemma, false)
-    } else {
-        (
-            supported_infinitive(linked_stem.strip_prefix('न')?, stem.strip_prefix('न')?)?,
-            true,
-        )
-    };
+    let mut buf = String::new();
+    let (main_lemma, negative) =
+        if let Some(lemma) = supported_infinitive_buf(linked_stem, stem, &mut buf) {
+            (lemma, false)
+        } else {
+            (
+                supported_infinitive_buf(
+                    linked_stem.strip_prefix('न')?,
+                    stem.strip_prefix('न')?,
+                    &mut buf,
+                )?,
+                true,
+            )
+        };
     Some(ProgressiveAnalysis {
         surface: word.to_string(),
         main_form: linked_stem.to_string(),
@@ -96,7 +128,7 @@ pub fn analyze_progressive(word: &str) -> Option<ProgressiveAnalysis> {
     })
 }
 
-fn supported_infinitive(linked_stem: &str, stem: &str) -> Option<String> {
+fn supported_infinitive_buf(linked_stem: &str, stem: &str, buf: &mut String) -> Option<String> {
     if stem.is_empty() || stem.ends_with('्') {
         return None;
     }
@@ -105,10 +137,8 @@ fn supported_infinitive(linked_stem: &str, stem: &str) -> Option<String> {
         lex.lookup(lemma)
             .is_some_and(|entry| part_of_speech::is_verb(entry.pos))
     };
-    if let Some((_, lemma)) = IRREGULAR_LINKS
-        .iter()
-        .find(|(form, _)| *form == linked_stem)
-    {
+    if let Ok(idx) = IRREGULAR_LINKS.binary_search_by_key(&linked_stem, |&(form, _)| form) {
+        let lemma = IRREGULAR_LINKS[idx].1;
         // Reviewed suppletion wins over unrelated, coincidentally spelled verbs.
         return is_verb(lemma).then(|| lemma.to_string());
     }
@@ -117,17 +147,21 @@ fn supported_infinitive(linked_stem: &str, stem: &str) -> Option<String> {
     } else {
         &["नु", "्नु"]
     };
-    endings
-        .iter()
-        .find_map(|ending| {
-            let lemma = format!("{stem}{ending}");
-            is_verb(&lemma).then_some(lemma)
-        })
-        // इ-final infinitive stems retain their vowel (चुहिनु -> चुहि + रहेको).
-        .or_else(|| {
-            let lemma = format!("{linked_stem}नु");
-            is_verb(&lemma).then_some(lemma)
-        })
+    buf.clear();
+    buf.push_str(stem);
+    let stem_len = buf.len();
+    for ending in endings {
+        buf.truncate(stem_len);
+        buf.push_str(ending);
+        if is_verb(buf) {
+            return Some(buf.clone());
+        }
+    }
+    // इ-final infinitive stems retain their vowel (चुहिनु -> चुहि + रहेको).
+    buf.clear();
+    buf.push_str(linked_stem);
+    buf.push_str("नु");
+    is_verb(buf).then(|| buf.clone())
 }
 
 #[cfg(test)]

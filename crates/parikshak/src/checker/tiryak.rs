@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use varnavinyas_kosha::part_of_speech::{is_noun, is_pronoun, is_verb};
 use varnavinyas_kosha::{Kosha, kosha};
@@ -6,7 +6,7 @@ use varnavinyas_prakriya::{DiagnosticKind, Rule};
 use varnavinyas_shabda::has_supported_analysis;
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory};
-use crate::tokenizer::{AnalyzedToken, tokenize_analyzed};
+use crate::tokenizer::{AnalyzedToken, analyze_single_token, lazy_analyzed_surface};
 
 use super::arbitration::overlaps_existing_span;
 
@@ -103,23 +103,51 @@ impl TiryakCandidate {
     }
 }
 
+#[inline]
+fn is_potential_tiryak_joined(word: &str) -> bool {
+    if SUBRULE_KHA_SURFACE_CORRECTIONS
+        .iter()
+        .any(|(incorrect, _)| *incorrect == word)
+    {
+        return true;
+    }
+    if let Some(stem) = word.strip_suffix("ले").or_else(|| word.strip_suffix("मा")) {
+        if stem.ends_with("एको") || stem.ends_with("नु") {
+            return true;
+        }
+    }
+    TIRYAK_CASE_SUFFIXES.iter().any(|&sfx| {
+        word.strip_suffix(sfx)
+            .is_some_and(|stem| matches!(stem, "यो" | "त्यो" | "ऊ" | "यी" | "ती"))
+    })
+}
+
 pub(crate) fn check_word_tiryak(word: &str) -> Option<Diagnostic> {
-    let token = tokenize_analyzed(word).into_iter().next()?;
-    if token.start != 0 || token.end != word.len() {
+    if !is_potential_tiryak_joined(word) {
         return None;
     }
-
-    analyze_joined_token(word, &token).map(TiryakCandidate::into_diagnostic)
+    let (subrule, correction) = classify_joined_surface(word)?;
+    Some(
+        TiryakCandidate {
+            span: (0, word.len()),
+            incorrect: word.to_string(),
+            correction,
+            subrule,
+        }
+        .into_diagnostic(),
+    )
 }
 
 pub(crate) fn add_tiryak_diagnostics(
     text: &str,
     tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    analyzed: bool,
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    let lex = kosha();
     for token in tokens {
-        let Some(candidate) = analyze_joined_token(text, token) else {
+        let Some(candidate) = analyze_joined_token(text, token, analyzed, lex) else {
             continue;
         };
         let span = candidate.span;
@@ -131,7 +159,7 @@ pub(crate) fn add_tiryak_diagnostics(
     }
 
     for window in tokens.windows(2) {
-        if let Some(candidate) = analyze_split_pair(text, &window[0], &window[1]) {
+        if let Some(candidate) = analyze_split_pair(text, &window[0], &window[1], analyzed, lex) {
             let span = candidate.span;
             if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
                 continue;
@@ -141,7 +169,9 @@ pub(crate) fn add_tiryak_diagnostics(
             continue;
         }
 
-        if let Some(candidate) = analyze_determiner_context(text, &window[0], &window[1]) {
+        if let Some(candidate) =
+            analyze_determiner_context(text, &window[0], &window[1], analyzed, lex)
+        {
             let span = candidate.span;
             if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
                 continue;
@@ -152,12 +182,35 @@ pub(crate) fn add_tiryak_diagnostics(
     }
 }
 
-fn analyze_joined_token(text: &str, token: &AnalyzedToken) -> Option<TiryakCandidate> {
-    let surface = token.surface();
+fn analyze_joined_token(
+    text: &str,
+    token: &AnalyzedToken,
+    analyzed: bool,
+    lex: &Kosha,
+) -> Option<TiryakCandidate> {
+    let src = &text[token.start..token.end];
+    if !is_potential_tiryak_joined(src) && analyzed {
+        let surface = token.surface();
+        let (subrule, correction) = classify_joined_surface(surface.as_ref())?;
+        return Some(TiryakCandidate {
+            span: (token.start, token.end),
+            incorrect: src.to_string(),
+            correction,
+            subrule,
+        });
+    }
+    if !is_potential_tiryak_joined(src) {
+        return None;
+    }
+    let surface = if analyzed {
+        token.surface()
+    } else {
+        lazy_analyzed_surface(src, lex)
+    };
     let (subrule, correction) = classify_joined_surface(surface.as_ref())?;
     Some(TiryakCandidate {
         span: (token.start, token.end),
-        incorrect: text[token.start..token.end].to_string(),
+        incorrect: src.to_string(),
         correction,
         subrule,
     })
@@ -167,9 +220,26 @@ fn analyze_split_pair(
     text: &str,
     left: &AnalyzedToken,
     right: &AnalyzedToken,
+    analyzed: bool,
+    lex: &Kosha,
 ) -> Option<TiryakCandidate> {
-    let left_surface = left.surface();
-    let right_surface = right.surface();
+    let right_src = &text[right.start..right.end];
+    if !analyzed && !TIRYAK_CASE_SUFFIXES.contains(&right_src) {
+        return None;
+    }
+    if analyzed && !TIRYAK_CASE_SUFFIXES.iter().any(|&sfx| right.eq_str(sfx)) {
+        return None;
+    }
+    let left_surface = if analyzed {
+        left.surface()
+    } else {
+        lazy_analyzed_surface(&text[left.start..left.end], lex)
+    };
+    let right_surface = if analyzed {
+        right.surface()
+    } else {
+        lazy_analyzed_surface(right_src, lex)
+    };
     let (subrule, correction) = classify_split_pair(left_surface.as_ref(), right_surface.as_ref())?;
     Some(TiryakCandidate {
         span: (left.start, right.end),
@@ -183,12 +253,22 @@ fn analyze_determiner_context(
     text: &str,
     left: &AnalyzedToken,
     right: &AnalyzedToken,
+    analyzed: bool,
+    lex: &Kosha,
 ) -> Option<TiryakCandidate> {
-    if !is_inflected_nounish_token(right) {
+    let left_src = &text[left.start..left.end];
+    if !analyzed
+        && !SUBRULE_GA_DETERMINERS
+            .iter()
+            .any(|(bare, _)| *bare == left_src)
+    {
         return None;
     }
-
-    let left_surface = left.surface();
+    let left_surface = if analyzed {
+        left.surface()
+    } else {
+        lazy_analyzed_surface(left_src, lex)
+    };
     let correction = SUBRULE_GA_DETERMINERS
         .iter()
         .find_map(|(bare, oblique)| (*bare == left_surface.as_ref()).then_some(*oblique))?;
@@ -197,9 +277,19 @@ fn analyze_determiner_context(
         return None;
     }
 
+    let is_nounish = if analyzed {
+        is_inflected_nounish_token(right)
+    } else {
+        let right_analyzed = analyze_single_token(&text[right.start..right.end], right.start, right.end, lex);
+        is_inflected_nounish_token(&right_analyzed)
+    };
+    if !is_nounish {
+        return None;
+    }
+
     Some(TiryakCandidate {
         span: (left.start, left.end),
-        incorrect: text[left.start..left.end].to_string(),
+        incorrect: left_src.to_string(),
         correction: correction.to_string(),
         subrule: TiryakSubrule::Ga,
     })
@@ -251,17 +341,18 @@ fn subrule_ka_pair_correction(left_surface: &str, right_surface: &str) -> Option
 }
 
 fn subrule_ka_joined_correction(surface: &str) -> Option<String> {
+    let suffix = if surface.ends_with("ले") {
+        "ले"
+    } else if surface.ends_with("मा") {
+        "मा"
+    } else {
+        return None;
+    };
     if kosha().lookup(surface).is_some() {
         return None;
     }
-    for suffix in ["ले", "मा"] {
-        if let Some(stem) = surface.strip_suffix(suffix) {
-            if let Some(correction) = subrule_ka_stem_and_suffix(stem, suffix) {
-                return Some(correction);
-            }
-        }
-    }
-    None
+    let stem = surface.strip_suffix(suffix)?;
+    subrule_ka_stem_and_suffix(stem, suffix)
 }
 
 fn is_verb_nu_headword(word: &str, lex: &Kosha) -> bool {
@@ -299,25 +390,41 @@ fn is_verbal_eko_stem(stem: &str, lex: &Kosha) -> bool {
     {
         return false;
     }
-    if lex.contains(stem)
-        || lex.lookup(stem).is_some()
+    if lex.lookup(stem).is_some()
+        || lex.contains(stem)
         || stem
             .strip_prefix('न')
-            .is_some_and(|pos| lex.contains(pos) || lex.lookup(pos).is_some())
+            .is_some_and(|pos| lex.lookup(pos).is_some() || lex.contains(pos))
     {
         return true;
     }
 
-    let mut candidates = vec![format!("{root}नु"), format!("{root}्नु"), format!("{root}उनु")];
+    let mut buf = String::with_capacity(root.len() + 9);
+    buf.push_str(root);
+    for tail in ["नु", "्नु", "उनु"] {
+        buf.truncate(root.len());
+        buf.push_str(tail);
+        if is_verbal_nu_stem(&buf, lex) {
+            return true;
+        }
+    }
     if let Some(r) = root.strip_suffix('इ') {
-        candidates.push(format!("{r}इनु"));
+        buf.clear();
+        buf.push_str(r);
+        buf.push_str("इनु");
+        if is_verbal_nu_stem(&buf, lex) {
+            return true;
+        }
     }
     if let Some(r) = root.strip_suffix('ि') {
-        candidates.push(format!("{r}िनु"));
+        buf.clear();
+        buf.push_str(r);
+        buf.push_str("िनु");
+        if is_verbal_nu_stem(&buf, lex) {
+            return true;
+        }
     }
-    candidates
-        .iter()
-        .any(|candidate| is_verbal_nu_stem(candidate, lex))
+    false
 }
 
 fn subrule_ka_stem_and_suffix(stem: &str, suffix: &str) -> Option<String> {
@@ -380,7 +487,7 @@ fn subrule_kha_surface_correction(surface: &str) -> Option<String> {
 
 fn candidate_is_supported(candidate: &str) -> bool {
     let lex = kosha();
-    lex.contains(candidate) || lex.lookup(candidate).is_some() || has_supported_analysis(candidate)
+    lex.lookup(candidate).is_some() || lex.contains(candidate) || has_supported_analysis(candidate)
 }
 
 fn is_inflected_nounish_token(token: &AnalyzedToken) -> bool {
@@ -398,6 +505,8 @@ fn is_inflected_nounish_token(token: &AnalyzedToken) -> bool {
 
     is_nounish_pos(stem_pos)
         || is_nounish_pos(full_pos)
+        || stem_entry.is_some()
+        || full_entry.is_some()
         || lex.contains(&token.stem)
         || lex.contains(&surface)
 }
@@ -417,50 +526,57 @@ mod tests {
 
     #[test]
     fn joined_participle_tiryak_correction_applies() {
+        let lex = kosha();
         let token = tokenize_analyzed("भएकोमा").into_iter().next().unwrap();
-        let analysis = analyze_joined_token("भएकोमा", &token).unwrap();
+        let analysis = analyze_joined_token("भएकोमा", &token, true, lex).unwrap();
         assert_eq!(analysis.subrule, TiryakSubrule::Ka);
         assert_eq!(analysis.correction, "भएकामा");
     }
 
     #[test]
     fn infinitive_tiryak_correction_applies() {
+        let lex = kosha();
         let token = tokenize_analyzed("गर्नुले").into_iter().next().unwrap();
-        let analysis = analyze_joined_token("गर्नुले", &token).unwrap();
+        let analysis = analyze_joined_token("गर्नुले", &token, true, lex).unwrap();
         assert_eq!(analysis.subrule, TiryakSubrule::Ka);
         assert_eq!(analysis.correction, "गर्नाले");
     }
 
     #[test]
     fn direct_pronoun_case_tiryak_correction_applies() {
+        let lex = kosha();
         let token = tokenize_analyzed("योले").into_iter().next().unwrap();
-        let analysis = analyze_joined_token("योले", &token).unwrap();
+        let analysis = analyze_joined_token("योले", &token, true, lex).unwrap();
         assert_eq!(analysis.subrule, TiryakSubrule::Kha);
         assert_eq!(analysis.correction, "यसले");
     }
 
     #[test]
     fn expanded_pronoun_surface_correction_applies() {
+        let lex = kosha();
         let token = tokenize_analyzed("मले").into_iter().next().unwrap();
-        let analysis = analyze_joined_token("मले", &token).unwrap();
+        let analysis = analyze_joined_token("मले", &token, true, lex).unwrap();
         assert_eq!(analysis.subrule, TiryakSubrule::Kha);
         assert_eq!(analysis.correction, "मैले");
     }
 
     #[test]
     fn split_pronoun_surface_correction_applies() {
+        let lex = kosha();
         let text = "म ले";
         let tokens = tokenize_analyzed(text);
-        let analysis = analyze_split_pair(text, &tokens[0], &tokens[1]).unwrap();
+        let analysis = analyze_split_pair(text, &tokens[0], &tokens[1], true, lex).unwrap();
         assert_eq!(analysis.subrule, TiryakSubrule::Kha);
         assert_eq!(analysis.correction, "मैले");
     }
 
     #[test]
     fn determiner_oblique_correction_requires_nounish_inflected_head() {
+        let lex = kosha();
         let text = "यो प्रसारणका";
         let tokens = tokenize_analyzed(text);
-        let analysis = analyze_determiner_context(text, &tokens[0], &tokens[1]).unwrap();
+        let analysis =
+            analyze_determiner_context(text, &tokens[0], &tokens[1], true, lex).unwrap();
         assert_eq!(analysis.subrule, TiryakSubrule::Ga);
         assert_eq!(analysis.incorrect, "यो");
         assert_eq!(analysis.correction, "यस");
@@ -468,13 +584,15 @@ mod tests {
 
     #[test]
     fn bare_next_word_does_not_trigger_subrule_ga() {
+        let lex = kosha();
         let text = "यो प्रसारण";
         let tokens = tokenize_analyzed(text);
-        assert!(analyze_determiner_context(text, &tokens[0], &tokens[1]).is_none());
+        assert!(analyze_determiner_context(text, &tokens[0], &tokens[1], true, lex).is_none());
     }
 
     #[test]
     fn subrule_ka_ignores_non_verb_nouns_and_preserves_verbal_forms() {
+        let lex = kosha();
         for non_verb in [
             "भानुमा",
             "धेनुमा",
@@ -488,7 +606,7 @@ mod tests {
         ] {
             let token = tokenize_analyzed(non_verb).into_iter().next().unwrap();
             assert!(
-                analyze_joined_token(non_verb, &token).is_none(),
+                analyze_joined_token(non_verb, &token, true, lex).is_none(),
                 "{non_verb} must not trigger तिर्यक्"
             );
         }
@@ -496,7 +614,7 @@ mod tests {
         for pair_text in ["भानु मा", "धेनु ले"] {
             let tokens = tokenize_analyzed(pair_text);
             assert!(
-                analyze_split_pair(pair_text, &tokens[0], &tokens[1]).is_none(),
+                analyze_split_pair(pair_text, &tokens[0], &tokens[1], true, lex).is_none(),
                 "{pair_text} must not trigger तिर्यक्"
             );
         }
@@ -514,7 +632,7 @@ mod tests {
             ("खाएकोले", "खाएकाले"),
         ] {
             let token = tokenize_analyzed(wrong).into_iter().next().unwrap();
-            let analysis = analyze_joined_token(wrong, &token)
+            let analysis = analyze_joined_token(wrong, &token, true, lex)
                 .unwrap_or_else(|| panic!("Expected तिर्यक् for {wrong}"));
             assert_eq!(analysis.subrule, TiryakSubrule::Ka);
             assert_eq!(analysis.correction, expected, "{wrong}");

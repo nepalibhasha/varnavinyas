@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
@@ -65,7 +65,7 @@ impl From<ContextCandidate> for Diagnostic {
 pub(crate) fn add_context_diagnostics(
     text: &str,
     tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     for sentence in sentence_spans(text, tokens) {
@@ -155,8 +155,7 @@ fn phrase_backed_final_hos_candidate(
     sentence: SentenceSpan,
 ) -> Option<ContextCandidate> {
     let last_idx = sentence.end_token.checked_sub(1)?;
-    let last_surface = tokens[last_idx].surface();
-    if last_surface.as_ref() != "होस" || sentence.end_token - sentence.start_token < 2 {
+    if !tokens[last_idx].eq_str("होस") || sentence.end_token - sentence.start_token < 2 {
         return None;
     }
 
@@ -189,8 +188,7 @@ fn structural_final_hos_candidate(
     sentence: SentenceSpan,
 ) -> Option<ContextCandidate> {
     let last_idx = sentence.end_token.checked_sub(1)?;
-    let last_surface = tokens[last_idx].surface();
-    if last_surface.as_ref() != "होस" || sentence.end_token - sentence.start_token < 2 {
+    if !tokens[last_idx].eq_str("होस") || sentence.end_token - sentence.start_token < 2 {
         return None;
     }
 

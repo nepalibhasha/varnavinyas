@@ -12,9 +12,12 @@ fn main() {
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let fst_out = out_dir.join("words.fst");
     let shaping_out = out_dir.join("shaping_words.txt");
+    let headwords_path = manifest_dir.join("../../data/headwords.tsv");
+    let subset_out = out_dir.join("headwords_subset.rs");
 
-    // Trigger rebuild only when the word list changes.
+    // Trigger rebuild only when the word list or headword table changes.
     println!("cargo:rerun-if-changed={}", words_path.display());
+    println!("cargo:rerun-if-changed={}", headwords_path.display());
 
     let words_data = std::fs::read_to_string(&words_path).expect("data/words.txt must exist");
 
@@ -34,6 +37,21 @@ fn main() {
         }
     }
     std::fs::write(&shaping_out, shaping_words).expect("failed to write shaping words");
+
+    // Prove at compile time whether every headword exists in `words.txt`, so
+    // `Kosha::contains()` can safely short-circuit via the O(1) headword map.
+    let headwords_data =
+        std::fs::read_to_string(&headwords_path).expect("data/headwords.tsv must exist");
+    let word_set: std::collections::HashSet<&str> = words.iter().copied().collect();
+    let headwords_subset = headwords_data.lines().all(|line| {
+        let word = line.split_once('\t').map_or(line, |(w, _)| w).trim();
+        word.is_empty() || word_set.contains(word)
+    });
+    std::fs::write(
+        &subset_out,
+        format!("const PREBUILT_HEADWORDS_SUBSET_OF_FST: bool = {headwords_subset};\n"),
+    )
+    .expect("failed to write headwords_subset.rs");
 }
 
 fn build_fst_set(words: &[&str]) -> Vec<u8> {

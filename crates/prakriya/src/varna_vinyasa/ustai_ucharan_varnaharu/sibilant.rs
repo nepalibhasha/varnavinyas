@@ -63,13 +63,16 @@ fn corrected_if_attested(
 // 3(ग)(अ) 'श, ष, स' को प्रयोग
 // -----------------------------------------------------------------------------
 pub fn rule_sibilant(input: &str) -> Option<Prakriya> {
+    if !input.contains(['श', 'ष', 'स']) {
+        return None;
+    }
     let origin = classify(input);
     let lex = kosha();
     let input_exact_headword = lex.lookup(input).is_some();
-    let input_supported = lex.contains(input) || lex.lookup(input).is_some();
     if input_exact_headword {
         return None;
     }
+    let input_supported = lex.contains(input);
     if is_protected_proper_noun_sh(input) {
         return None;
     }

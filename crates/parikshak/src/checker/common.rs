@@ -1,26 +1,3 @@
-pub(super) fn is_devanagari_word(s: &str) -> bool {
-    !s.is_empty()
-        && s.chars().all(|c| {
-            ('\u{0900}'..='\u{097F}').contains(&c)
-                && !matches!(
-                    c,
-                    '।' | ',' | '.' | '!' | '?' | ';' | ':' | '“' | '”' | '‘' | '’'
-                )
-        })
-}
-
-pub(super) fn is_numeric_segment(s: &str) -> bool {
-    let mut saw_digit = false;
-    for ch in s.chars() {
-        if ch.is_numeric() {
-            saw_digit = true;
-            continue;
-        }
-        return false;
-    }
-    saw_digit
-}
-
 pub(super) fn is_word_boundary(text: &str, start: usize, end: usize) -> bool {
     let prev_ok = if start == 0 {
         true

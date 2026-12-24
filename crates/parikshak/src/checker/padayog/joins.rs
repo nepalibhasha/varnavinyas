@@ -1,87 +1,85 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory};
-use crate::tokenizer::AnalyzedToken;
 
 use super::super::arbitration::overlaps_existing_span;
-use super::super::common::{is_devanagari_word, is_numeric_segment, is_word_boundary};
+use super::super::common::is_word_boundary;
 use super::helpers::{
-    NAMAYOGI_TOKENS, PRATYAYA_TOKENS, VIBHAKTI_TOKENS, candidate_can_host_namayogi,
+    NAMAYOGI_TOKENS, PRATYAYA_TOKENS, SegInfo, VIBHAKTI_TOKENS, candidate_can_host_namayogi,
     candidate_is_conjunction, candidate_is_name_like, has_outer_case_marker, has_same_rewrite,
-    has_whitespace_gap, left_supports_pratyaya_join, normalize_joined_word, starts_with_namayogi,
-    token_segments,
+    left_supports_pratyaya_join, normalize_joined_word, starts_with_namayogi,
 };
 
 pub(super) fn add_generalized_padayog_subrule_2_pratyaya_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    add_generalized_padayog_pratyaya_join(text, tokens, blocked_spans, diagnostics);
+    add_generalized_padayog_pratyaya_join(text, segments, blocked_spans, diagnostics);
 }
 
 pub(super) fn add_generalized_padayog_subrule_3_vibhakti_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    add_generalized_padayog_vibhakti_join(text, tokens, blocked_spans, diagnostics);
+    add_generalized_padayog_vibhakti_join(text, segments, blocked_spans, diagnostics);
 }
 
 pub(super) fn add_generalized_padayog_subrule_4_namayogi_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    add_generalized_padayog_layered_join(text, tokens, blocked_spans, diagnostics);
-    add_generalized_padayog_namayogi_join(text, tokens, blocked_spans, diagnostics);
+    add_generalized_padayog_layered_join(text, segments, blocked_spans, diagnostics);
+    add_generalized_padayog_namayogi_join(text, segments, blocked_spans, diagnostics);
 }
 
 pub(super) fn add_generalized_padayog_subrule_9_samyogak_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    add_generalized_padayog_conjunction_join(text, tokens, blocked_spans, diagnostics);
+    add_generalized_padayog_conjunction_join(text, segments, blocked_spans, diagnostics);
 }
 
 pub(super) fn add_generalized_padayog_subrule_11_sarah_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     // Notice 3(घ)-पदयोग-११ applies to comparison use of सरह. The school
     // grammar's separate जस्तो/जस्तै/जत्रो/जसरी family is unchanged. Require
     // a whole noun headword; an inflected or merely guessed host is insufficient.
-    let segments = token_segments(text, tokens).collect::<Vec<_>>();
     for pair in segments.windows(2) {
-        let (left, lstart, _) = pair[0];
-        let (right, _, rend) = pair[1];
-        if right != "सरह"
-            || !has_whitespace_gap(text, pair[0], pair[1])
-            || !is_devanagari_word(left)
-            || !candidate_is_name_like(left)
+        let left_seg = pair[0];
+        let right_seg = pair[1];
+        if right_seg.text != "सरह"
+            || !left_seg.gap_ws_after
+            || !left_seg.is_deva
+            || !candidate_is_name_like(left_seg.text)
         {
             continue;
         }
-        let Some(correction) = normalize_joined_word(&format!("{left}{right}")) else {
+        let Some(correction) = normalize_joined_word(&format!("{}{}", left_seg.text, right_seg.text))
+        else {
             continue;
         };
-        let span = (lstart, rend);
+        let span = (left_seg.start, right_seg.end);
         if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
             continue;
         }
         diagnostics.push(Diagnostic {
             evidence: crate::DiagnosticEvidence::Generalized,
             span,
-            incorrect: text[lstart..rend].to_string(),
+            incorrect: text[left_seg.start..right_seg.end].to_string(),
             correction,
             rule: Rule::VarnaVinyasNiyam("3(घ)"),
             explanation: "पदयोग/पदवियोग [3(घ)-पदयोग-११ | सरह तुलना पद जोडेर लेख्नुपर्छ]: नामसँग तुलना जनाउने सरह जोडेर लेख्नुपर्छ".to_string(),
@@ -111,22 +109,16 @@ fn is_double_vibhakti_join(left: &str, right: &str) -> bool {
 
 fn add_generalized_padayog_layered_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let segments = token_segments(text, tokens).collect::<Vec<_>>();
-
     for pair in segments.windows(2) {
-        let (left, lstart, _) = pair[0];
-        let (right, _, rend) = pair[1];
-        if !has_whitespace_gap(text, pair[0], pair[1]) {
-            continue;
-        }
-        if !is_devanagari_word(left) || !is_devanagari_word(right) {
-            continue;
-        }
-        if is_numeric_segment(left) {
+        let left_seg = pair[0];
+        let right_seg = pair[1];
+        let left = left_seg.text;
+        let right = right_seg.text;
+        if !left_seg.gap_ws_after || !left_seg.is_deva || !right_seg.is_deva || left_seg.is_num {
             continue;
         }
         let correction = if VIBHAKTI_TOKENS.contains(&right) {
@@ -152,7 +144,7 @@ fn add_generalized_padayog_layered_join(
             continue;
         };
 
-        let span = (lstart, rend);
+        let span = (left_seg.start, right_seg.end);
         if !is_word_boundary(text, span.0, span.1) {
             continue;
         }
@@ -195,18 +187,20 @@ fn add_generalized_padayog_layered_join(
     }
 
     for triple in segments.windows(3) {
-        let (left, lstart, _) = triple[0];
-        let (mid, _, _) = triple[1];
-        let (right, _, rend) = triple[2];
-        if !has_whitespace_gap(text, triple[0], triple[1])
-            || !has_whitespace_gap(text, triple[1], triple[2])
+        let left_seg = triple[0];
+        let mid_seg = triple[1];
+        let right_seg = triple[2];
+        let left = left_seg.text;
+        let mid = mid_seg.text;
+        let right = right_seg.text;
+        if !left_seg.gap_ws_after
+            || !mid_seg.gap_ws_after
+            || !left_seg.is_deva
+            || !mid_seg.is_deva
+            || !right_seg.is_deva
+            || left_seg.is_num
+            || mid_seg.is_num
         {
-            continue;
-        }
-        if !is_devanagari_word(left) || !is_devanagari_word(mid) || !is_devanagari_word(right) {
-            continue;
-        }
-        if is_numeric_segment(left) || is_numeric_segment(mid) {
             continue;
         }
         if !VIBHAKTI_TOKENS.contains(&right) {
@@ -228,7 +222,7 @@ fn add_generalized_padayog_layered_join(
             continue;
         };
 
-        let span = (lstart, rend);
+        let span = (left_seg.start, right_seg.end);
         if !is_word_boundary(text, span.0, span.1) {
             continue;
         }
@@ -257,23 +251,17 @@ fn add_generalized_padayog_layered_join(
 
 fn add_generalized_padayog_vibhakti_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     // 3(घ)-पदयोग-३: सबै विभक्तिहरू जोडेर लेख्नुपर्छ
-    let segments = token_segments(text, tokens).collect::<Vec<_>>();
-
     for pair in segments.windows(2) {
-        let (left, lstart, _) = pair[0];
-        let (right, _, rend) = pair[1];
-        if !has_whitespace_gap(text, pair[0], pair[1]) {
-            continue;
-        }
-        if !is_devanagari_word(left) || !is_devanagari_word(right) {
-            continue;
-        }
-        if is_numeric_segment(left) {
+        let left_seg = pair[0];
+        let right_seg = pair[1];
+        let left = left_seg.text;
+        let right = right_seg.text;
+        if !left_seg.gap_ws_after || !left_seg.is_deva || !right_seg.is_deva || left_seg.is_num {
             continue;
         }
         if !VIBHAKTI_TOKENS.contains(&right)
@@ -283,17 +271,16 @@ fn add_generalized_padayog_vibhakti_join(
             continue;
         }
 
-        let Some(candidate) = normalize_joined_word(&format!("{left}{right}")) else {
-            continue;
-        };
-
-        let span = (lstart, rend);
+        let span = (left_seg.start, right_seg.end);
         if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
             continue;
         }
         if !is_word_boundary(text, span.0, span.1) {
             continue;
         }
+        let Some(candidate) = normalize_joined_word(&format!("{left}{right}")) else {
+            continue;
+        };
         if candidate == text[span.0..span.1] {
             continue;
         }
@@ -321,22 +308,19 @@ fn add_generalized_padayog_vibhakti_join(
 
 fn add_generalized_padayog_pratyaya_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let segments = token_segments(text, tokens).collect::<Vec<_>>();
-
     for pair in segments.windows(2) {
-        let (left, lstart, _) = pair[0];
-        let (right, _, rend) = pair[1];
-        if !has_whitespace_gap(text, pair[0], pair[1]) {
+        let left_seg = pair[0];
+        let right_seg = pair[1];
+        let left = left_seg.text;
+        let right = right_seg.text;
+        if !left_seg.gap_ws_after || !left_seg.is_deva || !right_seg.is_deva || left_seg.is_num {
             continue;
         }
-        if !is_devanagari_word(left) || !is_devanagari_word(right) {
-            continue;
-        }
-        if is_numeric_segment(left) {
+        if !right.starts_with("ज्यु") && !right.starts_with("ज्यू") {
             continue;
         }
         let Some(normalized_right) = normalize_honorific_suffix_like(right) else {
@@ -347,7 +331,7 @@ fn add_generalized_padayog_pratyaya_join(
         }
 
         let correction = format!("{left}{normalized_right}");
-        let span = (lstart, rend);
+        let span = (left_seg.start, right_seg.end);
         if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
             continue;
         }
@@ -405,22 +389,16 @@ fn normalize_honorific_suffix_like(token: &str) -> Option<String> {
 
 fn add_generalized_padayog_namayogi_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let segments = token_segments(text, tokens).collect::<Vec<_>>();
-
     for pair in segments.windows(2) {
-        let (left, lstart, _) = pair[0];
-        let (right, _, rend) = pair[1];
-        if !has_whitespace_gap(text, pair[0], pair[1]) {
-            continue;
-        }
-        if !is_devanagari_word(left) || !is_devanagari_word(right) {
-            continue;
-        }
-        if is_numeric_segment(left) {
+        let left_seg = pair[0];
+        let right_seg = pair[1];
+        let left = left_seg.text;
+        let right = right_seg.text;
+        if !left_seg.gap_ws_after || !left_seg.is_deva || !right_seg.is_deva || left_seg.is_num {
             continue;
         }
         if !NAMAYOGI_TOKENS.contains(&right) {
@@ -433,17 +411,16 @@ fn add_generalized_padayog_namayogi_join(
             continue;
         }
 
-        let Some(correction) = normalize_joined_word(&format!("{left}{right}")) else {
-            continue;
-        };
-
-        let span = (lstart, rend);
+        let span = (left_seg.start, right_seg.end);
         if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
             continue;
         }
         if !is_word_boundary(text, span.0, span.1) {
             continue;
         }
+        let Some(correction) = normalize_joined_word(&format!("{left}{right}")) else {
+            continue;
+        };
         if correction == text[span.0..span.1] {
             continue;
         }
@@ -471,8 +448,8 @@ fn add_generalized_padayog_namayogi_join(
 
 fn add_generalized_padayog_conjunction_join(
     text: &str,
-    tokens: &[AnalyzedToken],
-    blocked_spans: &mut HashSet<(usize, usize)>,
+    segments: &[SegInfo<'_>],
+    blocked_spans: &mut FxHashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     // 3(घ)-पदयोग-९: केही संयोजकहरू जोडेर लेख्नुपर्छ
@@ -482,18 +459,22 @@ fn add_generalized_padayog_conjunction_join(
         ("यद्य", "पि", "यद्यपि"),
         ("तथा", "पि", "तथापि"),
     ];
-    let segments = token_segments(text, tokens).collect::<Vec<_>>();
     for pair in segments.windows(2) {
-        let (left, lstart, _) = pair[0];
-        let (right, _, rend) = pair[1];
-        if !has_whitespace_gap(text, pair[0], pair[1]) {
+        let left_seg = pair[0];
+        let right_seg = pair[1];
+        if !left_seg.gap_ws_after {
+            continue;
+        }
+        let left = left_seg.text;
+        let right = right_seg.text;
+        if !matches!(right, "भने" | "नि" | "पि") {
             continue;
         }
         for &(a, b, joined) in JOINS {
             if left != a || right != b {
                 continue;
             }
-            let span = (lstart, rend);
+            let span = (left_seg.start, right_seg.end);
             if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
                 continue;
             }
