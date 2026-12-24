@@ -297,6 +297,15 @@ pub fn tokenize_analyzed(text: &str) -> Vec<AnalyzedToken> {
     tokens
         .into_iter()
         .map(|tok| {
+            const MAX_ANALYZED_TOKEN_CHARS: usize = 128;
+            if tok.text.chars().count() > MAX_ANALYZED_TOKEN_CHARS {
+                return AnalyzedToken {
+                    stem: tok.text,
+                    suffix: None,
+                    start: tok.start,
+                    end: tok.end,
+                };
+            }
             if let Some(analysis) = best_analysis(&tok.text) {
                 if !analysis.suffixes.is_empty() {
                     let detached = tok
