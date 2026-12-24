@@ -832,8 +832,8 @@ pub(super) mod hrasva_helpers {
                     }
                     'ू'
                 }
-                'अ' | 'आ' | 'ई' | 'ऊ' | 'ए' | 'ऐ' | 'ओ' | 'औ' | 'ऋ' | 'ा' | 'ी' | 'ू' | 'े'
-                | 'ै' | 'ो' | 'ौ' | 'ृ' => return None,
+                'अ' | 'आ' | 'ई' | 'ऊ' | 'ए' | 'ऐ' | 'ओ' | 'औ' | 'ऋ' | 'ा' | 'ी' | 'ू' | 'े' | 'ै'
+                | 'ो' | 'ौ' | 'ृ' => return None,
                 _ => {
                     if varnavinyas_akshar::is_vyanjan(ch) {
                         consonants_before_vowel += 1;

@@ -101,7 +101,8 @@ pub(super) fn add_generalized_saishanik_comparison_split(
         }
         let start = seg_info.start;
         let end = seg_info.end;
-        if token.ends_with("जबरजस्ती") || token.ends_with("जबर्जस्ती") {
+        if token.ends_with("जबरजस्ती") || token.ends_with("जबर्जस्ती")
+        {
             continue;
         }
 

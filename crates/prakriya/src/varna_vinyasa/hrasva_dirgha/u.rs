@@ -212,7 +212,9 @@ pub fn rule_suffix_preserves_dirgha(input: &str) -> Option<Prakriya> {
         ("पुर्वीय", "पूर्वीय", "प्रत्यय -ईय ले दीर्घ: पूर्व + ईय = पूर्वीय"),
     ];
 
-    let is_known_correction = KNOWN_CORRECTIONS.iter().any(|&(wrong, _, _)| input == wrong);
+    let is_known_correction = KNOWN_CORRECTIONS
+        .iter()
+        .any(|&(wrong, _, _)| input == wrong);
     if !is_known_correction && !input.ends_with("िय") && !input.ends_with("िन") {
         return None;
     }
@@ -280,7 +282,10 @@ pub fn rule_suffix_family_preserves_dirgha(input: &str) -> Option<Prakriya> {
         ("िभाव", "ीभाव"),
     ];
 
-    if !SUFFIX_PATTERNS.iter().any(|&(wrong, _)| input.ends_with(wrong)) {
+    if !SUFFIX_PATTERNS
+        .iter()
+        .any(|&(wrong, _)| input.ends_with(wrong))
+    {
         return None;
     }
     let lex = varnavinyas_kosha::kosha();

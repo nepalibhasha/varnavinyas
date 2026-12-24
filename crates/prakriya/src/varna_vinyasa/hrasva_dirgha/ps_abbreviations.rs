@@ -119,7 +119,9 @@ pub fn is_reviewed_joined(word: &str) -> bool {
 }
 
 pub fn is_joined_variant(word: &str) -> bool {
-    ENTRIES.iter().any(|entry| eq_folded(word, &entry.joined_folded))
+    ENTRIES
+        .iter()
+        .any(|entry| eq_folded(word, &entry.joined_folded))
 }
 
 pub fn rule_ps_abbreviation_hrasva(input: &str) -> Option<Prakriya> {

@@ -108,8 +108,14 @@ pub(super) fn add_nipat_split_diagnostics(
             continue;
         }
 
-        if add_word_bound_nipat_split(word, token.start, token.end, text, blocked_spans, diagnostics)
-        {
+        if add_word_bound_nipat_split(
+            word,
+            token.start,
+            token.end,
+            text,
+            blocked_spans,
+            diagnostics,
+        ) {
             continue;
         }
 

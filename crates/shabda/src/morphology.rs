@@ -210,7 +210,13 @@ impl<'a> SupportCache<'a> {
         cached
     }
 
-    fn sibling(&mut self, word: &'a str, surface: &str, lex: &Kosha, buf: &mut String) -> (bool, bool) {
+    fn sibling(
+        &mut self,
+        word: &'a str,
+        surface: &str,
+        lex: &Kosha,
+        buf: &mut String,
+    ) -> (bool, bool) {
         if let Some(pos) = self.entries.iter().position(|&(k, _)| k == word) {
             if let Some(sib) = self.entries[pos].1.sibling {
                 return sib;
@@ -422,7 +428,11 @@ fn collect_prefixed_raw<'a>(
         let Some(rest) = current.strip_prefix(sandhi_form) else {
             continue;
         };
-        let min_root_chars = if matches!(sandhi_form, "अ" | "आ") { 4 } else { 2 };
+        let min_root_chars = if matches!(sandhi_form, "अ" | "आ") {
+            4
+        } else {
+            2
+        };
         if rest.len() < min_root_chars || rest.chars().count() < min_root_chars {
             continue;
         }
@@ -736,7 +746,11 @@ fn has_supported_prefixed_form<'a>(
         let Some(rest) = current.strip_prefix(sandhi_form) else {
             continue;
         };
-        let min_root_chars = if matches!(sandhi_form, "अ" | "आ") { 4 } else { 2 };
+        let min_root_chars = if matches!(sandhi_form, "अ" | "आ") {
+            4
+        } else {
+            2
+        };
         if rest.len() < min_root_chars || rest.chars().count() < min_root_chars {
             continue;
         }
@@ -814,7 +828,9 @@ pub fn has_supported_analysis(word: &str) -> bool {
         return false;
     }
     let lex = kosha();
-    if lex.contains(word) || lex.lookup(word).is_some() || crate::has_supported_progressive_form(word)
+    if lex.contains(word)
+        || lex.lookup(word).is_some()
+        || crate::has_supported_progressive_form(word)
     {
         return true;
     }

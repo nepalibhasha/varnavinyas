@@ -1,8 +1,8 @@
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use std::borrow::Cow;
 #[cfg(any(test, feature = "test-seam"))]
 use std::cell::RefCell;
 use std::sync::{LazyLock, OnceLock};
-use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use varnavinyas_akshar::orthographic_lookup_form;
 
 use fst::{Set, Streamer};
@@ -119,8 +119,7 @@ impl WordsArena {
         while let Some(key) = stream.next() {
             if let Ok(s) = std::str::from_utf8(key) {
                 arena.push_str(s);
-                let end =
-                    u32::try_from(arena.len()).expect("lexicon arena exceeds u32::MAX bytes");
+                let end = u32::try_from(arena.len()).expect("lexicon arena exceeds u32::MAX bytes");
                 offsets.push(end);
                 let clen = s.chars().count().min(usize::from(u8::MAX)) as u8;
                 char_lens.push(clen);
@@ -386,14 +385,14 @@ impl Kosha {
     }
 
     #[inline]
-    fn contains_with_key_no_headwords(&self, word: &str, key: &Cow<'_, str>) -> bool {
+    fn contains_with_key_no_headwords(&self, word: &str, key: &str) -> bool {
         if self.contains_raw_fast(word, false) {
             return true;
         }
-        if matches!(key, Cow::Owned(_)) && self.contains_raw_fast(key.as_ref(), false) {
+        if key != word && self.contains_raw_fast(key, false) {
             return true;
         }
-        has_virama(key.as_ref()) && self.word_aliases.contains(key.as_ref())
+        has_virama(key) && self.word_aliases.contains(key)
     }
 
     /// Check if a word exists in the lexicon.
@@ -480,9 +479,7 @@ impl Kosha {
             if let Some(dist) = dist {
                 let is_better = dist < best_dist
                     || (dist == best_dist
-                        && best_idx
-                            .map(|bi| candidate < words.get(bi))
-                            .unwrap_or(true));
+                        && best_idx.map(|bi| candidate < words.get(bi)).unwrap_or(true));
                 if is_better {
                     best_idx = Some(i);
                     best_dist = dist;
@@ -497,17 +494,17 @@ impl Kosha {
     }
 
     #[inline]
-    fn lookup_with_key(&self, word: &str, key: &Cow<'_, str>) -> Option<&WordEntry> {
+    fn lookup_with_key(&self, word: &str, key: &str) -> Option<&WordEntry> {
         if let Some(entry) = self.headwords.get(word) {
             return Some(entry);
         }
-        if matches!(key, Cow::Owned(_)) {
-            if let Some(entry) = self.headwords.get(key.as_ref()) {
+        if key != word {
+            if let Some(entry) = self.headwords.get(key) {
                 return Some(entry);
             }
         }
-        has_virama(key.as_ref())
-            .then(|| self.headword_aliases.get(key.as_ref()))
+        has_virama(key)
+            .then(|| self.headword_aliases.get(key))
             .flatten()
     }
 
@@ -554,8 +551,8 @@ impl Kosha {
         if let Some(entry) = self.override_for_key(key.as_ref()) {
             return Some(entry.tier);
         }
-        (self.lookup_with_key(word, &key).is_some()
-            || self.contains_with_key_no_headwords(word, &key))
+        (self.lookup_with_key(word, key.as_ref()).is_some()
+            || self.contains_with_key_no_headwords(word, key.as_ref()))
         .then_some(LexiconTier::Canonical)
     }
 
@@ -584,7 +581,7 @@ impl Kosha {
                 LexiconTier::Canonical | LexiconTier::GeneratedInflection
             );
         }
-        self.lookup_with_key(word, &key).is_some()
+        self.lookup_with_key(word, key.as_ref()).is_some()
     }
 
     /// Number of word forms in the FST.

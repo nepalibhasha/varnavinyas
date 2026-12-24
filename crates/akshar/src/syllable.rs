@@ -210,9 +210,7 @@ pub fn has_at_least_n_aksharas(text: &str, min_count: usize) -> bool {
 
         fn peek(&mut self, offset: usize) -> Option<CharType> {
             while self.len <= offset {
-                let Some(ch) = self.chars.next() else {
-                    return None;
-                };
+                let ch = self.chars.next()?;
                 let slot = (self.head + self.len) % 4;
                 self.buf[slot] = Some(devanagari::classify(ch).map(|dc| dc.char_type));
                 self.len += 1;

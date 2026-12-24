@@ -126,7 +126,8 @@ pub fn rule_final_ii_suffix_dirgha(input: &str) -> Option<Prakriya> {
 }
 
 pub fn rule_final_vati_vi_dirgha(input: &str) -> Option<Prakriya> {
-    if !input.ends_with("वति") && !input.ends_with("ावि") && !input.ends_with("स्वि") {
+    if !input.ends_with("वति") && !input.ends_with("ावि") && !input.ends_with("स्वि")
+    {
         return None;
     }
     let origin = classify(input);
@@ -383,7 +384,8 @@ pub fn rule_dirgha_endings(input: &str) -> Option<Prakriya> {
             }
         }
 
-        for &(hrasva_ending, ending) in &[("नि", "नी"), ("डि", "डी"), ("सानि", "सानी")] {
+        for &(hrasva_ending, ending) in &[("नि", "नी"), ("डि", "डी"), ("सानि", "सानी")]
+        {
             if input.len() > hrasva_ending.len() && input.ends_with(hrasva_ending) {
                 if hrasva_ending == "नि"
                     && has_exact_headword_left_compound_tail(input, HRASVA_NI_COMPOUND_TAILS)

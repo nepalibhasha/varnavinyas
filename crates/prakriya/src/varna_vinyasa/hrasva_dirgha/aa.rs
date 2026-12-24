@@ -126,7 +126,10 @@ pub fn rule_medial_prefix_hrasva(input: &str) -> Option<Prakriya> {
         ("परी", "परि", "परि"),
     ];
 
-    if !PREFIX_PATTERNS.iter().any(|&(wrong, _, _)| input.starts_with(wrong)) {
+    if !PREFIX_PATTERNS
+        .iter()
+        .any(|&(wrong, _, _)| input.starts_with(wrong))
+    {
         return None;
     }
     let lex = varnavinyas_kosha::kosha();
@@ -181,7 +184,10 @@ pub fn rule_medial_suffix_hrasva(input: &str) -> Option<Prakriya> {
         ("ऊक", "उक"),
     ];
 
-    if !SUFFIX_PATTERNS.iter().any(|&(wrong, _)| input.ends_with(wrong)) {
+    if !SUFFIX_PATTERNS
+        .iter()
+        .any(|&(wrong, _)| input.ends_with(wrong))
+    {
         return None;
     }
     let lex = varnavinyas_kosha::kosha();

@@ -280,7 +280,8 @@ fn analyze_determiner_context(
     let is_nounish = if analyzed {
         is_inflected_nounish_token(right)
     } else {
-        let right_analyzed = analyze_single_token(&text[right.start..right.end], right.start, right.end, lex);
+        let right_analyzed =
+            analyze_single_token(&text[right.start..right.end], right.start, right.end, lex);
         is_inflected_nounish_token(&right_analyzed)
     };
     if !is_nounish {
@@ -575,8 +576,7 @@ mod tests {
         let lex = kosha();
         let text = "यो प्रसारणका";
         let tokens = tokenize_analyzed(text);
-        let analysis =
-            analyze_determiner_context(text, &tokens[0], &tokens[1], true, lex).unwrap();
+        let analysis = analyze_determiner_context(text, &tokens[0], &tokens[1], true, lex).unwrap();
         assert_eq!(analysis.subrule, TiryakSubrule::Ga);
         assert_eq!(analysis.incorrect, "यो");
         assert_eq!(analysis.correction, "यस");

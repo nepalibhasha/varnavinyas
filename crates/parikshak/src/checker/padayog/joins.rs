@@ -68,7 +68,8 @@ pub(super) fn add_generalized_padayog_subrule_11_sarah_join(
         {
             continue;
         }
-        let Some(correction) = normalize_joined_word(&format!("{}{}", left_seg.text, right_seg.text))
+        let Some(correction) =
+            normalize_joined_word(&format!("{}{}", left_seg.text, right_seg.text))
         else {
             continue;
         };

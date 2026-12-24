@@ -227,9 +227,7 @@ pub(super) fn segment_multiword_samasa(token: &str, max_parts: usize) -> Option<
             let part_chars = pos - start_pos;
             if !(2..=24).contains(&part_chars)
                 || varnavinyas_akshar::split_aksharas(part).len() < 2
-                || lex
-                    .lookup(part)
-                    .is_some_and(|e| e.pos.starts_with("उपसर्ग"))
+                || lex.lookup(part).is_some_and(|e| e.pos.starts_with("उपसर्ग"))
             {
                 continue;
             }
@@ -249,9 +247,7 @@ pub(super) fn segment_multiword_samasa(token: &str, max_parts: usize) -> Option<
         if tail_chars >= 2
             && MULTIWORD_SAMASA_FINAL_TOKENS.contains(&tail)
             && varnavinyas_akshar::split_aksharas(tail).len() >= 2
-            && !lex
-                .lookup(tail)
-                .is_some_and(|e| e.pos.starts_with("उपसर्ग"))
+            && !lex.lookup(tail).is_some_and(|e| e.pos.starts_with("उपसर्ग"))
             && (candidate_is_supported(tail) || candidate_is_name_like(tail))
         {
             out.push(tail.to_string());

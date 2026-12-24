@@ -156,7 +156,8 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     }
 
     if lex.contains(word) {
-        return check_word_impl_with_rules(word, word_rules).map(|diag| (diag, DiagnosticPass::Word));
+        return check_word_impl_with_rules(word, word_rules)
+            .map(|diag| (diag, DiagnosticPass::Word));
     }
 
     // A safe whole-word correction beats guessed suffix detachment. Do not

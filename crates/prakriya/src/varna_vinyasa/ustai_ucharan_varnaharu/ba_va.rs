@@ -43,7 +43,7 @@ pub fn rule_ba_va(input: &str) -> Option<Prakriya> {
     if input.is_empty() {
         return None;
     }
-    if !input.contains(['ब', 'व', 'औ', 'उ']) && !input.contains("ाउ") {
+    if !input.contains(['ब', 'व', 'औ', 'उ', 'ऊ']) && !input.contains("ाउ") {
         return None;
     }
     let kosha = kosha();

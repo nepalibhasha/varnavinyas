@@ -120,7 +120,21 @@ pub(crate) fn is_supported_stem(stem: &str, lex: &Kosha) -> bool {
 fn can_end_with_support_suffix(word: &str) -> bool {
     matches!(
         word.chars().next_back(),
-        Some('ा' | 'ि' | 'ी' | 'ु' | 'ू' | 'े' | 'ै' | 'ो' | 'र' | 'म' | 'ह' | 'ई' | 'ट' | 'ग')
+        Some(
+            'ा' | 'ि'
+                | 'ी'
+                | 'ु'
+                | 'ू'
+                | 'े'
+                | 'ै'
+                | 'ो'
+                | 'र'
+                | 'म'
+                | 'ह'
+                | 'ई'
+                | 'ट'
+                | 'ग'
+        )
     )
 }
 
@@ -236,7 +250,15 @@ fn collect_best_detachment(
             if group.repeatable {
                 collect_best_detachment(rest, detached, next_len, group_index, lex, best, best_len);
             }
-            collect_best_detachment(rest, detached, next_len, group_index + 1, lex, best, best_len);
+            collect_best_detachment(
+                rest,
+                detached,
+                next_len,
+                group_index + 1,
+                lex,
+                best,
+                best_len,
+            );
             detached.pop();
         }
     }
@@ -400,7 +422,12 @@ pub(crate) fn tokenize_unanalyzed(text: &str) -> Vec<AnalyzedToken> {
         .collect()
 }
 
-pub(crate) fn analyze_single_token(text: &str, start: usize, end: usize, lex: &Kosha) -> AnalyzedToken {
+pub(crate) fn analyze_single_token(
+    text: &str,
+    start: usize,
+    end: usize,
+    lex: &Kosha,
+) -> AnalyzedToken {
     analyze_token_impl(
         Token {
             text: text.to_string(),
@@ -562,9 +589,10 @@ fn analyze_token_impl(tok: Token, lex: &Kosha) -> AnalyzedToken {
             // Guard 2: full word is NOT in kosha
             // Guard 3: risky short nipats (≤2 chars, e.g. "नि", "त", "ल") require stem to end in vowel/matra
             let is_risky = nip.chars().count() <= 2;
-            let vowel_ending = stem.chars().last().is_some_and(|c| {
-                varnavinyas_akshar::is_svar(c) || varnavinyas_akshar::is_matra(c)
-            });
+            let vowel_ending = stem
+                .chars()
+                .last()
+                .is_some_and(|c| varnavinyas_akshar::is_svar(c) || varnavinyas_akshar::is_matra(c));
             if !stem.is_empty()
                 && !should_prefer_whole_word_over_short_nipat_split(stem, nip, lex)
                 && lex.contains(stem)
