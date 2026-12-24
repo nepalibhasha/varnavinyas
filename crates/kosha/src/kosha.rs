@@ -161,7 +161,12 @@ impl Kosha {
     /// This searches a bounded lexicographic window around the insertion point,
     /// avoiding a full-lexicon scan while keeping Unicode-aware matching.
     pub fn suggest_nearby(&self, word: &str, max_distance: usize) -> Option<String> {
+        const MAX_SUGGEST_CHARS: usize = 64;
         if word.is_empty() {
+            return None;
+        }
+        let wlen = word.chars().count();
+        if wlen > MAX_SUGGEST_CHARS {
             return None;
         }
 
@@ -177,7 +182,6 @@ impl Kosha {
         let mut best_dist = usize::MAX;
         for (i, candidate) in words[start..end].iter().enumerate() {
             let clen = candidate.chars().count();
-            let wlen = word.chars().count();
             if clen.abs_diff(wlen) > max_distance {
                 continue;
             }
@@ -532,6 +536,7 @@ mod tests {
             || {
                 let hit = kosha().suggest_nearby("अध्यन", 1);
                 assert_eq!(hit.as_deref(), Some("अध्ययन"));
+                assert_eq!(kosha().suggest_nearby(&"क".repeat(128), 1), None);
             },
         );
     }
