@@ -179,7 +179,7 @@ pub(super) fn segment_multiword_samasa(token: &str, max_parts: usize) -> Option<
             let idx = boundaries[pos];
             let part = &token[start..idx];
             let part_chars = pos - start_pos;
-            if !(2..=24).contains(&part_chars)
+            if part_chars < 2
                 || varnavinyas_akshar::split_aksharas(part).len() < 2
                 || lex.lookup(part).is_some_and(|e| e.pos.starts_with("उपसर्ग"))
             {
