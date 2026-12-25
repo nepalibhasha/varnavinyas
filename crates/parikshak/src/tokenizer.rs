@@ -757,4 +757,17 @@ mod tests {
         assert_eq!(tokens[0].stem, "निराशा");
         assert_eq!(tokens[0].suffix.as_deref(), Some("बाट"));
     }
+
+    #[test]
+    fn can_end_with_support_suffix_covers_all_inventories() {
+        for group in SUPPORT_SUFFIX_GROUPS {
+            for &suffix in group.items {
+                assert!(
+                    can_end_with_support_suffix(suffix),
+                    "can_end_with_support_suffix({suffix:?}) must be true (last char: {:?})",
+                    suffix.chars().next_back()
+                );
+            }
+        }
+    }
 }
