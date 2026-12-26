@@ -484,7 +484,7 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
         add_tiryak_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
     });
     collector.run_pass(DiagnosticPass::Padayog, |diagnostics| {
-        add_padayog_padabiyog_diagnostics(text, &mut blocked_spans, diagnostics);
+        add_padayog_padabiyog_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
         add_generalized_padayog_padabiyog_diagnostics(
             text,
             &tokens,

@@ -103,6 +103,38 @@ pub(crate) fn is_supported_stem(stem: &str, lex: &Kosha) -> bool {
     has_supported_analysis(stem)
 }
 
+#[inline]
+fn can_end_with_support_suffix(word: &str) -> bool {
+    matches!(
+        word.chars().next_back(),
+        Some(
+            'ा' | 'ि'
+                | 'ी'
+                | 'ु'
+                | 'ू'
+                | 'े'
+                | 'ै'
+                | 'ो'
+                | 'र'
+                | 'म'
+                | 'ह'
+                | 'ई'
+                | 'ट'
+                | 'ग'
+        )
+    )
+}
+
+#[inline]
+fn has_any_exact_support_suffix(word: &str) -> bool {
+    if !can_end_with_support_suffix(word) {
+        return false;
+    }
+    SUPPORT_SUFFIX_GROUPS
+        .iter()
+        .any(|g| g.items.iter().any(|&sfx| word.ends_with(sfx)))
+}
+
 pub(crate) fn should_prefer_whole_word_over_short_nipat_split(
     stem: &str,
     detached: &str,
@@ -131,15 +163,23 @@ const SUPPORT_SUFFIX_GROUPS: &[SupportSuffixGroup] = &[
     },
 ];
 
-fn suffix_rest_candidates<'a>(current: &'a str, suffix: &str) -> Vec<&'a str> {
-    let mut candidates = Vec::new();
-    let current_len = current.chars().count();
-    let suffix_len = suffix.chars().count();
+fn suffix_rest_candidates<'a>(
+    current: &'a str,
+    suffix: &str,
+    allow_onset_overlap: bool,
+) -> [Option<&'a str>; 2] {
+    let mut candidates = [None; 2];
+    let mut len = 0;
 
     if let Some(rest) = current.strip_suffix(suffix) {
         if !rest.is_empty() {
-            candidates.push(rest);
+            candidates[len] = Some(rest);
+            len += 1;
         }
+    }
+
+    if !allow_onset_overlap {
+        return candidates;
     }
 
     let mut suffix_chars = suffix.chars();
@@ -151,15 +191,74 @@ fn suffix_rest_candidates<'a>(current: &'a str, suffix: &str) -> Vec<&'a str> {
         return candidates;
     }
 
-    if current_len > suffix_len {
-        if let Some(rest) = current.strip_suffix(tail) {
-            if !rest.is_empty() && rest.ends_with(onset) && !candidates.contains(&rest) {
-                candidates.push(rest);
-            }
+    if let Some(rest) = current.strip_suffix(tail) {
+        if !rest.is_empty()
+            && rest.ends_with(onset)
+            && current.chars().count() > suffix.chars().count()
+            && candidates[0] != Some(rest)
+        {
+            candidates[len] = Some(rest);
         }
     }
 
     candidates
+}
+
+fn collect_best_detachment(
+    current: &str,
+    detached: &mut Vec<&'static str>,
+    detached_len: usize,
+    group_index: usize,
+    lex: &Kosha,
+    best: &mut Option<(String, String)>,
+    best_len: &mut usize,
+) {
+    if !detached.is_empty() && detached_len >= *best_len && is_supported_stem(current, lex) {
+        let suffix = detached.iter().rev().copied().collect::<String>();
+        let cand = (current.to_string(), suffix);
+        if detached_len > *best_len || best.as_ref() != Some(&cand) {
+            *best_len = detached_len;
+            *best = Some(cand);
+        }
+    }
+
+    if group_index >= SUPPORT_SUFFIX_GROUPS.len() || !can_end_with_support_suffix(current) {
+        return;
+    }
+
+    let group = &SUPPORT_SUFFIX_GROUPS[group_index];
+    for &sfx in group.items {
+        for rest in suffix_rest_candidates(current, sfx, true)
+            .into_iter()
+            .flatten()
+        {
+            detached.push(sfx);
+            let next_len = detached_len + sfx.len();
+            if group.repeatable {
+                collect_best_detachment(rest, detached, next_len, group_index, lex, best, best_len);
+            }
+            collect_best_detachment(
+                rest,
+                detached,
+                next_len,
+                group_index + 1,
+                lex,
+                best,
+                best_len,
+            );
+            detached.pop();
+        }
+    }
+
+    collect_best_detachment(
+        current,
+        detached,
+        detached_len,
+        group_index + 1,
+        lex,
+        best,
+        best_len,
+    );
 }
 
 fn collect_detachments(
@@ -169,6 +268,7 @@ fn collect_detachments(
     candidates: &mut Vec<(String, String)>,
     lex: &Kosha,
     require_supported_stem: bool,
+    allow_onset_overlap: bool,
 ) {
     if !detached.is_empty() && (!require_supported_stem || is_supported_stem(current, lex)) {
         let suffix = detached.iter().rev().copied().collect::<String>();
@@ -178,27 +278,28 @@ fn collect_detachments(
         }
     }
 
-    if group_index >= SUPPORT_SUFFIX_GROUPS.len() {
+    if group_index >= SUPPORT_SUFFIX_GROUPS.len() || !can_end_with_support_suffix(current) {
         return;
     }
 
     let group = &SUPPORT_SUFFIX_GROUPS[group_index];
     for &sfx in group.items {
-        for rest in suffix_rest_candidates(current, sfx) {
+        for rest in suffix_rest_candidates(current, sfx, allow_onset_overlap)
+            .into_iter()
+            .flatten()
+        {
             detached.push(sfx);
-            let next_group = if group.repeatable {
-                group_index
-            } else {
-                group_index + 1
-            };
-            collect_detachments(
-                rest,
-                detached,
-                next_group,
-                candidates,
-                lex,
-                require_supported_stem,
-            );
+            if group.repeatable {
+                collect_detachments(
+                    rest,
+                    detached,
+                    group_index,
+                    candidates,
+                    lex,
+                    require_supported_stem,
+                    allow_onset_overlap,
+                );
+            }
             collect_detachments(
                 rest,
                 detached,
@@ -206,6 +307,7 @@ fn collect_detachments(
                 candidates,
                 lex,
                 require_supported_stem,
+                allow_onset_overlap,
             );
             detached.pop();
         }
@@ -218,20 +320,26 @@ fn collect_detachments(
         candidates,
         lex,
         require_supported_stem,
+        allow_onset_overlap,
     );
 }
 
 pub(crate) fn best_supported_detachment(word: &str, lex: &Kosha) -> Option<(String, String)> {
-    let mut candidates = Vec::new();
-    collect_detachments(word, &mut Vec::new(), 0, &mut candidates, lex, true);
-    candidates
-        .into_iter()
-        .max_by_key(|(_, suffix)| suffix.len())
+    if !can_end_with_support_suffix(word) {
+        return None;
+    }
+    let mut best = None;
+    let mut best_len = 0;
+    collect_best_detachment(word, &mut Vec::new(), 0, 0, lex, &mut best, &mut best_len);
+    best
 }
 
 pub(crate) fn detachment_candidates(word: &str, lex: &Kosha) -> Vec<(String, String)> {
+    if !has_any_exact_support_suffix(word) {
+        return Vec::new();
+    }
     let mut candidates = Vec::new();
-    collect_detachments(word, &mut Vec::new(), 0, &mut candidates, lex, false);
+    collect_detachments(word, &mut Vec::new(), 0, &mut candidates, lex, false, false);
     candidates.retain(|(stem, suffix)| stem.len() + suffix.len() == word.len());
     candidates.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then_with(|| a.1.cmp(&b.1)));
     candidates
@@ -657,5 +765,18 @@ mod tests {
         assert_eq!(tokens.len(), 1);
         assert_eq!(tokens[0].stem, "निराशा");
         assert_eq!(tokens[0].suffix.as_deref(), Some("बाट"));
+    }
+
+    #[test]
+    fn can_end_with_support_suffix_covers_all_inventories() {
+        for group in SUPPORT_SUFFIX_GROUPS {
+            for &suffix in group.items {
+                assert!(
+                    can_end_with_support_suffix(suffix),
+                    "can_end_with_support_suffix({suffix:?}) must be true (last char: {:?})",
+                    suffix.chars().next_back()
+                );
+            }
+        }
     }
 }

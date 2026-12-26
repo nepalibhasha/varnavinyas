@@ -4,7 +4,8 @@ mod personal_names;
 mod saishanik;
 mod splits;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
 
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
 
@@ -39,42 +40,88 @@ use splits::{
     add_generalized_padabiyog_subrule_10_sarthak_dwitva_split,
 };
 
+struct RewriteIndex {
+    single: HashMap<&'static str, (usize, usize)>,
+    pair: HashMap<(&'static str, &'static str), (usize, usize)>,
+}
+
+static REWRITE_INDEX: LazyLock<RewriteIndex> = LazyLock::new(|| {
+    let mut single = HashMap::new();
+    let mut pair = HashMap::new();
+    for (rule_idx, rule) in PADAYOG_PADABIYOG_RULES.iter().enumerate() {
+        for (rw_idx, rw) in rule.rewrites.iter().enumerate() {
+            if let Some((left, right)) = rw.incorrect.split_once(' ') {
+                debug_assert!(!right.contains(' '));
+                let prev = pair.insert((left, right), (rule_idx, rw_idx));
+                debug_assert!(prev.is_none());
+            } else {
+                let prev = single.insert(rw.incorrect, (rule_idx, rw_idx));
+                debug_assert!(prev.is_none());
+            }
+        }
+    }
+    RewriteIndex { single, pair }
+});
+
 pub(crate) fn add_padayog_padabiyog_diagnostics(
     text: &str,
+    tokens: &[AnalyzedToken],
     blocked_spans: &mut HashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    for rule in PADAYOG_PADABIYOG_RULES {
-        for rw in rule.rewrites {
-            for (start, _) in text.match_indices(rw.incorrect) {
-                let end = start + rw.incorrect.len();
-                let span = (start, end);
+    if tokens.is_empty() {
+        return;
+    }
+    let index = &*REWRITE_INDEX;
+    let mut hits: Vec<(usize, usize, usize, usize)> = Vec::new();
 
-                if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
-                    continue;
-                }
-                if !is_word_boundary(text, start, end) {
-                    continue;
-                }
-
-                diagnostics.push(Diagnostic {
-                    evidence: crate::DiagnosticEvidence::Exact,
-                    span,
-                    incorrect: rw.incorrect.to_string(),
-                    correction: rw.correct.to_string(),
-                    rule: Rule::VarnaVinyasNiyam("3(घ)"),
-                    explanation: format!(
-                        "पदयोग/पदवियोग [{} | {}]: {}",
-                        rule.code, rule.label, rw.explanation
-                    ),
-                    category: DiagnosticCategory::ShuddhaTable,
-                    kind: DiagnosticKind::Error,
-                    confidence: 0.95,
-                    alternate_reasons: Vec::new(),
-                });
-                blocked_spans.insert(span);
+    for token in tokens {
+        let word = token.source_text(text);
+        if let Some(&(rule_idx, rw_idx)) = index.single.get(word) {
+            hits.push((rule_idx, rw_idx, token.start, token.end));
+        }
+    }
+    for pair in tokens.windows(2) {
+        if &text[pair[0].end..pair[1].start] == " " {
+            let left = pair[0].source_text(text);
+            let right = pair[1].source_text(text);
+            if let Some(&(rule_idx, rw_idx)) = index.pair.get(&(left, right)) {
+                hits.push((rule_idx, rw_idx, pair[0].start, pair[1].end));
             }
         }
+    }
+    if hits.len() > 1 {
+        hits.sort_unstable();
+    }
+
+    for (rule_idx, rw_idx, start, end) in hits {
+        let rule = &PADAYOG_PADABIYOG_RULES[rule_idx];
+        let rw = &rule.rewrites[rw_idx];
+        let span = (start, end);
+
+        if blocked_spans.contains(&span) || overlaps_existing_span(diagnostics, span) {
+            continue;
+        }
+        if !is_word_boundary(text, start, end) {
+            continue;
+        }
+
+        diagnostics.push(Diagnostic {
+            evidence: crate::DiagnosticEvidence::Exact,
+            span,
+            incorrect: rw.incorrect.to_string(),
+            correction: rw.correct.to_string(),
+            rule: Rule::VarnaVinyasNiyam("3(घ)"),
+            explanation: format!(
+                "पदयोग/पदवियोग [{} | {}]: {}",
+                rule.code, rule.label, rw.explanation
+            ),
+            category: DiagnosticCategory::ShuddhaTable,
+            kind: DiagnosticKind::Error,
+            confidence: 0.95,
+            alternate_reasons: Vec::new(),
+        });
+        blocked_spans.insert(span);
     }
 }
 
