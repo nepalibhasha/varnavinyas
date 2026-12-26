@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+# Catch imported commits, including merges and commits made without hooks.
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ "$remote_ref" = refs/heads/main ] || continue
+    [ "$local_ref" != "(delete)" ] || continue
+    .githooks/commit-msg --history "$local_sha"
+done

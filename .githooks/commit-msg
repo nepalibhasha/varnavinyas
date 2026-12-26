@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Check Git identities locally and on commits that would reach main."""
+
+import re
+import subprocess
+import sys
+
+
+# Match assistant identities, not mentions in prose or people named Claude.
+AGENT_NAME = re.compile(
+    r"claude (?:code|opus|sonnet|haiku)(?: .*)?|(?:github )?copilot(?: coding agent)?|"
+    r"(?:openai )?(?:codex|chatgpt)|cursor(?: ?agent)?|gemini (?:cli|code assist)|"
+    r"devin ai|aider|amazon q developer",
+    re.I,
+)
+AGENT_EMAIL = re.compile(
+    r"(?:no-?reply|claude)@anthropic\.com|(?:codex|chatgpt|noreply)@openai\.com|"
+    r"(?:cursor(?:agent)?|noreply)@cursor\.(?:com|sh)|(?:devin|noreply)@cognition\.ai|"
+    r"(?:\d+\+)?(?:claude|copilot(?:-swe-agent)?|chatgpt-codex-connector|"
+    r"cursor(?:agent)?|devin-ai-integration|gemini-code-assist)\[bot\]@users\.noreply\.github\.com",
+    re.I,
+)
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args]).decode("utf-8", errors="replace")
+
+
+def check(identity, where):
+    name, sep, rest = identity.partition("<")
+    email = rest.partition(">")[0].strip() if sep else ""
+    if AGENT_NAME.fullmatch(name.strip()) or AGENT_EMAIL.fullmatch(email):
+        sys.exit(
+            f"{where}: remove AI assistant attribution from Git identities and "
+            "Co-authored-by trailers. Keep human authors and co-authors."
+        )
+
+
+if sys.argv[1] == "--history":
+    # Include both parents of merges. A clean merge message can hide a trailer
+    # on an individual PR commit.
+    fmt = "%h%n%an <%ae>%n%cn <%ce>%n%(trailers:key=Co-authored-by,valueonly,unfold)"
+    for record in git("log", "-z", "--format=" + fmt, sys.argv[2], "--").split("\0"):
+        commit, _, identities = record.partition("\n")
+        for identity in identities.splitlines():
+            check(identity, commit)
+else:
+    for role in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+        check(git("var", role), role)
+    for line in git("interpret-trailers", "--parse", sys.argv[1]).splitlines():
+        key, _, value = line.partition(":")
+        if key.lower() == "co-authored-by":
+            check(value, "Commit message")

@@ -10,6 +10,20 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  attribution:
+    name: Commit attribution
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - run: python3 .githooks/test-attribution.py
+      - run: .githooks/commit-msg --history HEAD
+
   fmt:
     name: Format
     runs-on: ubuntu-latest

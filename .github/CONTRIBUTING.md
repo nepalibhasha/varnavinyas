@@ -49,6 +49,16 @@ and use the [project glossary](../docs/GLOSSARY.md).
 - Add regression tests for every fix (false-positive and false-negative paths)
 - Treat `docs/tests/gold.toml` as canonical test data
 
+## Commit attribution
+
+Credit the people who wrote the change. Keep human co-authors in
+`Co-authored-by` trailers. Exclude AI assistants from author, committer,
+and co-author fields. You can describe tool use in the PR body.
+
+Run `git config core.hooksPath .githooks` to enable the repository hooks.
+The attribution check requires Python 3. Run `.githooks/commit-msg --history HEAD`
+to check the commits reachable from your branch, including merged commits.
+
 ## Pull request process
 1. Keep each PR scoped to one concern.
 2. Use Conventional Commits in commit titles (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`).
