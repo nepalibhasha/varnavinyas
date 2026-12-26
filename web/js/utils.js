@@ -10,6 +10,25 @@ export function debounce(fn, delay) {
 }
 
 /**
+ * Extract the Devanagari word at a given cursor position, with start/end indices.
+ * ZWNJ and ZWJ belong to the word (संसद्‌मा, गर्‍यो).
+ */
+export function getWordAtCursor(text, pos) {
+  if (!text || pos < 0 || pos > text.length) return null;
+  const isDevanagariWord = (c) => {
+    if (!c) return false;
+    const cp = c.charCodeAt(0);
+    return (cp >= 0x0900 && cp <= 0x0963) || cp === 0x200c || cp === 0x200d;
+  };
+  let start = pos;
+  let end = pos;
+  while (start > 0 && isDevanagariWord(text[start - 1])) start--;
+  while (end < text.length && isDevanagariWord(text[end])) end++;
+  if (start === end) return null;
+  return { word: text.slice(start, end), start, end };
+}
+
+/**
  * Escape HTML special characters to prevent XSS.
  */
 export function escapeHtml(str) {

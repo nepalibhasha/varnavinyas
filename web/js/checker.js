@@ -5,7 +5,7 @@
  * while `d.category` is the human-readable Nepali label.
  */
 import { checkText } from './wasm-bridge.js';
-import { debounce, escapeHtml, CATEGORY_COLORS, CATEGORY_LABELS } from './utils.js';
+import { debounce, escapeHtml, getWordAtCursor, CATEGORY_COLORS, CATEGORY_LABELS } from './utils.js';
 import { wrapRuleTooltip, getRuleSummary } from './rules-data.js';
 import { initInspector, showInspector, hideInspector, isInspectorActive } from './inspector.js';
 import { applyCorrections, canApplyDiagnostic, canBulkApplyDiagnostic } from './corrections.js';
@@ -922,24 +922,6 @@ function onEditorClick() {
     hideInspector();
     restoreDiagnosticsPanel();
   }
-}
-
-/**
- * Extract the Devanagari word at a given cursor position, with start/end indices.
- */
-function getWordAtCursor(text, pos) {
-  if (!text || pos < 0 || pos > text.length) return null;
-  const isDevanagariWord = (c) => {
-    if (!c) return false;
-    const cp = c.charCodeAt(0);
-    return cp >= 0x0900 && cp <= 0x0963;
-  };
-  let start = pos;
-  let end = pos;
-  while (start > 0 && isDevanagariWord(text[start - 1])) start--;
-  while (end < text.length && isDevanagariWord(text[end])) end++;
-  if (start === end) return null;
-  return { word: text.slice(start, end), start, end };
 }
 
 /**

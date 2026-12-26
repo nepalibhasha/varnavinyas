@@ -135,3 +135,54 @@ fn dictionary_headwords_are_never_flagged() {
 fn lookup_treats_both_spellings_as_one_word() {
     assert_eq!(kosha().contains("जगत्\u{200c}मा"), kosha().contains("जगत्मा"));
 }
+
+#[test]
+fn joiner_does_not_hide_style_suggestions() {
+    let options = CheckOptions {
+        grammar: true,
+        ..CheckOptions::default()
+    };
+    for text in ["श्रीमान्को लागि", "श्रीमान्\u{200c}को लागि"]
+    {
+        let found = check_text_with_options(text, options);
+        assert!(
+            found
+                .iter()
+                .any(|d| d.incorrect == text && d.correction == "श्रीमान्\u{200c}का लागि"),
+            "{text:?}: {found:?}"
+        );
+    }
+    // Informational grammar notes must not hide the joiner either.
+    let found = check_text_with_options("श्रीमान्को", options);
+    assert!(
+        found.iter().any(|d| d.correction == "श्रीमान्\u{200c}को"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn joined_words_get_the_same_spacing_checks_as_fused_words() {
+    for (joined, expected) in [
+        ("विद्वान्\u{200c}हरू ले भने।", "विद्वान्\u{200c}हरूले"),
+        ("विद्वान्\u{200c}हरू लाई दिए।", "विद्वान्\u{200c}हरूलाई"),
+        ("विद्वान्\u{200c}हरू बाट आयो।", "विद्वान्\u{200c}हरूबाट"),
+        ("संसद्\u{200c}कोभन्दा", "संसद्\u{200c}को भन्दा"),
+    ] {
+        for text in [joined.to_string(), joined.replace('\u{200c}', "")] {
+            let found = check_text(&text);
+            assert_eq!(found.len(), 1, "{text:?}: {found:?}");
+            assert_eq!(found[0].correction, expected, "{text:?}");
+            assert_eq!(found[0].kind, DiagnosticKind::Error, "{text:?}");
+            assert_eq!(&text[found[0].span.0..found[0].span.1], found[0].incorrect);
+        }
+    }
+    // Ordinary र्‍ spellings now reach the same checks and must stay clean.
+    for text in ["उसले काम गर्\u{200d}यो।", "घर पुर्\u{200d}याउने काम।"]
+    {
+        assert!(
+            check_text(text).is_empty(),
+            "{text:?}: {:?}",
+            check_text(text)
+        );
+    }
+}

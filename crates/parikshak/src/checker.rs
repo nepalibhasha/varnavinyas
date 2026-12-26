@@ -501,15 +501,17 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
     collector.run_pass(DiagnosticPass::Context, |diagnostics| {
         add_context_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
     });
-    collector.run_pass(DiagnosticPass::Word, |diagnostics| {
-        add_halanta_joiner_diagnostics(text, &tokens, diagnostics);
-    });
 
     if options.grammar {
         collector.run_pass(DiagnosticPass::Style, |diagnostics| {
             add_style_variant_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
         });
     }
+    // After style, whose phrase corrections would otherwise be hidden by the
+    // joiner; before grammar, whose informational notes must not hide it.
+    collector.run_pass(DiagnosticPass::Word, |diagnostics| {
+        add_halanta_joiner_diagnostics(text, &tokens, diagnostics);
+    });
 
     #[cfg(feature = "grammar-pass")]
     if options.grammar {
