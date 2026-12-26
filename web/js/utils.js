@@ -10,6 +10,28 @@ export function debounce(fn, delay) {
 }
 
 /**
+ * A Devanagari word. ZWNJ/ZWJ count only after consonant + halanta and before a
+ * consonant or the end of the word, as in Rust's `orthographic_lookup_form`, so
+ * the joiners in emoji are not words. Keep the VS Code `wordPattern` in step.
+ */
+const DEVANAGARI_WORD =
+  /(?:[\u0915-\u0939\u0958-\u095F]\u094D[\u200C\u200D](?![\u0900-\u0914\u093A-\u0957\u0960-\u0963\u200C\u200D])|[\u0900-\u0963])+/g;
+
+/**
+ * Extract the Devanagari word at a given cursor position, with start/end indices.
+ */
+export function getWordAtCursor(text, pos) {
+  if (!text || pos < 0 || pos > text.length) return null;
+  for (const match of text.matchAll(DEVANAGARI_WORD)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (start > pos) break;
+    if (pos <= end) return { word: match[0], start, end };
+  }
+  return null;
+}
+
+/**
  * Escape HTML special characters to prevent XSS.
  */
 export function escapeHtml(str) {

@@ -673,6 +673,35 @@ fn devanagari_shaping_controls_preserve_spelling_and_source_spans() {
 }
 
 #[test]
+fn words_with_shaping_controls_get_the_same_spacing_checks() {
+    // The correction keeps the writer's joiner and never adds one.
+    for joiner in ["", "\u{200c}", "\u{200d}"] {
+        for (wrong, right) in [
+            ("विद्वान्*हरू ले", "विद्वान्*हरूले"),
+            ("विद्वान्*हरू लाई", "विद्वान्*हरूलाई"),
+            ("संसद्* मा", "संसद्*मा"),
+            ("संसद्*कोभन्दा", "संसद्*को भन्दा"),
+        ] {
+            let (wrong, right) = (wrong.replace('*', joiner), right.replace('*', joiner));
+            let text = format!("आज {wrong} छ।");
+            let found = check_text_with_options(&text, CheckOptions::default());
+            assert_eq!(found.len(), 1, "{wrong:?}: {found:?}");
+            assert_eq!(found[0].incorrect, wrong);
+            assert_eq!(found[0].correction, right);
+            assert_eq!(&text[found[0].span.0..found[0].span.1], wrong);
+        }
+    }
+    for clean in [
+        "संसद्\u{200c}मा",
+        "उसले काम गर्\u{200d}यो।",
+        "घर पुर्\u{200d}याउने काम।",
+    ] {
+        let found = check_text_with_options(clean, CheckOptions::default());
+        assert!(found.is_empty(), "{clean:?}: {found:?}");
+    }
+}
+
+#[test]
 fn final_i_verb_recovery_preserves_independent_short_lexemes() {
     for mode in [
         OrthographyMode::AcademyStrict,
