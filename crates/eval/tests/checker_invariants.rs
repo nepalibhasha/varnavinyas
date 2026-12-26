@@ -72,6 +72,19 @@ struct CategoryBucket {
     samples: Vec<String>,
 }
 
+/// Attach a suffix the way the checker writes it: a halanta stem keeps its shape
+/// with ZWNJ before a विभक्ति or `हरू`. The rule covers neither the postposition
+/// `सम्म` nor the conjunction `अर्थात्`, which takes no विभक्ति in real text.
+fn attach_suffix(stem: &str, suffix: &str) -> String {
+    let joiner = if stem.ends_with('्') && stem != "अर्थात्" && suffix != "सम्म"
+    {
+        "\u{200c}"
+    } else {
+        ""
+    };
+    format!("{stem}{joiner}{suffix}")
+}
+
 fn load_single_word_gold_pairs() -> Vec<GoldPair> {
     let raw = include_str!("../../../docs/tests/gold.toml");
     let root: toml::Value = toml::from_str(raw).expect("gold.toml must parse");
@@ -311,7 +324,7 @@ fn gold_bare_and_inflected_idempotency() {
         }
 
         for suffix in INFLECTIONS {
-            let inf_correct = format!("{}{}", pair.correct, suffix);
+            let inf_correct = attach_suffix(&pair.correct, suffix);
             if let Some(fix) = step_check_word(&inf_correct) {
                 record_bucket(&mut inflected_correct_flags, &fix, &inf_correct);
                 if let Some(second) = step_check_word(&fix.next) {
@@ -329,13 +342,13 @@ fn gold_bare_and_inflected_idempotency() {
             }
 
             let inf_incorrect = format!("{}{}", pair.incorrect, suffix);
-            let expected = format!("{}{}", pair.correct, suffix);
+            let expected = attach_suffix(&pair.correct, suffix);
             inflected_incorrect_total += 1;
             if let Some(fix) = step_check_word(&inf_incorrect) {
                 let matches_expected = pair
                     .correct
                     .split('/')
-                    .any(|alt| fix.next == format!("{alt}{suffix}"));
+                    .any(|alt| fix.next == attach_suffix(alt, suffix));
                 if matches_expected {
                     inflected_incorrect_detected += 1;
                 } else {

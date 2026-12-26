@@ -192,6 +192,13 @@ export const RULES_SECTIONS = [
         examples: ['महान -> महान्', 'जगत -> जगत्'],
       },
       {
+        id: 'nga-vibhakti-zwnj',
+        label: 'हलन्त शब्दमा विभक्ति (ZWNJ)',
+        status: 'implemented',
+        summary: 'हलन्त शब्दमा विभक्ति वा हरू जोड्दा अन्तिम वर्णको रूप जोगाउन बीचमा ZWNJ (U+200C) राख्ने सुझाव। प्रज्ञाका स्रोतमा ZWNJ को छुट्टै नियम नभेटिएकाले यो त्रुटि होइन, वैकल्पिक सुझाव हो।',
+        examples: ['संसद्मा -> संसद्‌मा', 'श्रीमान्को -> श्रीमान्‌को'],
+      },
+      {
         id: 'nga-ajanta',
         label: 'अजन्त प्रयोग',
         status: 'implemented',
@@ -521,6 +528,7 @@ const TARGET_MATCHERS = {
     { test: /3\(ख\)\(आ\)-/, targetId: 'kha-aa' },
   ],
   Halanta: [
+    { test: /विभक्ति-ZWNJ/, targetId: 'nga-vibhakti-zwnj' },
     { test: /हलन्त/, targetId: 'nga-halanta' },
     { test: /अजन्त/, targetId: 'nga-ajanta' },
     { test: /3\(ङ\)/, targetId: 'nga-halanta' },

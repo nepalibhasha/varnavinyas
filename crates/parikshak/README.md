@@ -225,6 +225,19 @@ Known gaps:
 - stronger noun-feature detection for `७(ग)`
 - fuller UI/source-reference integration across all surfaces
 
+### Halanta joiner (ZWNJ)
+
+Owned by `src/checker/halanta_joiner.rs`, rule code `3(ङ)-विभक्ति-ZWNJ`.
+
+When a विभक्ति or `हरू` follows a halanta word, the checker suggests U+200C
+between them (`संसद्मा` -> `संसद्‌मा`), and other corrections use the same
+form. The Academy sources require the halanta and the joined ending but do not
+mention ZWNJ, so this is a `Variant`, not an error.
+
+It applies to dictionary nouns, adjectives, and pronouns of two or more
+syllables. Monosyllables (`वाक्`, `सत्`) and whole headwords (`हल्का`, `सन्की`)
+are skipped because the conjunct is usually part of the word.
+
 ## Current Limits
 
 - Some higher-level diagnostics are still heuristic and intentionally conservative.
