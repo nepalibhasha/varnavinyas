@@ -18,6 +18,7 @@ mod common;
 mod context;
 #[cfg(feature = "grammar-pass")]
 mod grammar;
+mod halanta_joiner;
 mod institutional_phrases;
 mod orthography_variants;
 mod padayog;
@@ -33,6 +34,7 @@ use arbitration::{DiagnosticPass, PassCollector};
 use context::add_context_diagnostics;
 #[cfg(feature = "grammar-pass")]
 use grammar::add_grammar_diagnostics;
+use halanta_joiner::add_halanta_joiner_suggestions;
 use orthography_variants::ACCEPTED_ORTHOGRAPHIC_VARIANTS;
 use padayog::{add_generalized_padayog_padabiyog_diagnostics, add_padayog_padabiyog_diagnostics};
 use punctuation::punctuation_diagnostics;
@@ -500,6 +502,7 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
     if options.grammar {
         collector.run_pass(DiagnosticPass::Style, |diagnostics| {
             add_style_variant_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
+            add_halanta_joiner_suggestions(text, &tokens, diagnostics);
         });
     }
 

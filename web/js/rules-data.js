@@ -192,6 +192,13 @@ export const RULES_SECTIONS = [
         examples: ['महान -> महान्', 'जगत -> जगत्'],
       },
       {
+        id: 'typography-halanta-zwnj',
+        label: 'हलन्त शब्दमा विभक्ति (ZWNJ, वैकल्पिक)',
+        status: 'implemented',
+        summary: 'व्याकरण/शैली जाँच खुला हुँदा मात्र देखिने वैकल्पिक टाइपोग्राफी सुझाव: हलन्त शब्दमा हरू वा विभक्ति जोड्दा अन्तिम वर्णको रूप जोगाउन बीचमा ZWNJ (U+200C) राख्न सकिन्छ। यो प्रज्ञाको नियम होइन; संसद्मा जस्ता रूप पनि स्वीकार्य छन्।',
+        examples: ['संसद्मा -> संसद्‌मा', 'श्रीमान्को -> श्रीमान्‌को'],
+      },
+      {
         id: 'nga-ajanta',
         label: 'अजन्त प्रयोग',
         status: 'implemented',
@@ -521,6 +528,7 @@ const TARGET_MATCHERS = {
     { test: /3\(ख\)\(आ\)-/, targetId: 'kha-aa' },
   ],
   Halanta: [
+    { test: /typography-halanta-zwnj/, targetId: 'typography-halanta-zwnj' },
     { test: /हलन्त/, targetId: 'nga-halanta' },
     { test: /अजन्त/, targetId: 'nga-ajanta' },
     { test: /3\(ङ\)/, targetId: 'nga-halanta' },
