@@ -238,6 +238,21 @@ It applies to dictionary nouns, adjectives, and pronouns of two or more
 syllables. Monosyllables (`वाक्`, `सत्`) and whole headwords (`हल्का`, `सन्की`)
 are skipped because the conjunct is usually part of the word.
 
+### र् + य spelling (ZWJ)
+
+Owned by `src/checker/ra_ya_joiner.rs`, rule code `ra-ya-ZWJ`.
+
+Native words write the pair as `र्‍य` with U+200D (`भर्‍याङ`, `गर्‍यो`);
+Sanskrit words use रेफ (`सूर्य`). The checker suggests a change only when there
+is evidence:
+
+- add ZWJ: the dictionary lists a ZWJ spelling, or the word is a past form of a
+  verb in `-र्नु` or any form of a verb in `-र्याउनु`
+- remove ZWJ: the dictionary marks the word as Sanskrit
+
+Other words, such as the surname `अर्याल`, are left alone. The Academy sources
+do not cover this spelling, so it is a `Variant`, not an error.
+
 ## Current Limits
 
 - Some higher-level diagnostics are still heuristic and intentionally conservative.

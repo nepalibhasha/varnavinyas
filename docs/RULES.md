@@ -49,6 +49,7 @@ but production decisions remain in code and reviewed inventories.
 - Section 3 `(घ)` and `PS-Saisanik` spacing rules live in `parikshak` because they need neighboring tokens, spacing, punctuation, or phrase context.
 - `parikshak` arbitrates overlapping text diagnostics explicitly; see `crates/parikshak/ARBITRATION.md` for the current `kind > specificity > pass > confidence` contract.
 - Section 3 `(ङ)` has an optional ZWNJ suggestion for a विभक्ति or `हरू` after a halanta word (`crates/parikshak/src/checker/halanta_joiner.rs`). No Academy citation requires ZWNJ, so it is a `Variant`.
+- `र्` + `य` has an optional ZWJ suggestion (`crates/parikshak/src/checker/ra_ya_joiner.rs`), based on dictionary evidence. No Academy citation covers it, so it is a `Variant`.
 - Section 3 `(ङ)` includes inventory-backed ajanta coverage for the Notice example lists and the `PS-Saisanik` loanword-ajanta examples such as `कोट् -> कोट`.
 - Ambiguous bare root/imperative pairs such as `हेर` / `हेर्` are preserved and explained through word-analysis notes until grammatical context can resolve the choice.
 - The Section 3 `(क)(ऊ)-1` ई-suffix explanation requires reviewed derivational evidence in `data/rule_inventories/ii_suffix_derivatives.tsv`. Mechanical suffix stripping alone does not establish the rule's applicability; pronouns retain their specific vowel-length rule.

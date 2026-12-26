@@ -223,6 +223,16 @@ impl Kosha {
             .map(|idx| &self.headwords[self.headword_aliases[idx].1])
     }
 
+    /// Find the headword spelled with ZWJ/ZWNJ controls that matches `word`,
+    /// even when the dictionary also lists a spelling without them.
+    pub fn shaped_headword(&self, word: &str) -> Option<&WordEntry> {
+        let key = orthographic_lookup_form(word);
+        self.headword_aliases
+            .binary_search_by(|(alias, _)| alias.as_str().cmp(key.as_ref()))
+            .ok()
+            .map(|idx| &self.headwords[self.headword_aliases[idx].1])
+    }
+
     /// Look up a reviewed lexicon quality override.
     pub fn override_for(&self, word: &str) -> Option<&LexiconOverride> {
         let word = orthographic_lookup_form(word);

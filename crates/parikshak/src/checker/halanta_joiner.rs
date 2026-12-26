@@ -9,15 +9,16 @@ use varnavinyas_kosha::{Kosha, kosha};
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
 
 use super::arbitration::overlaps_existing_span;
+use super::ra_ya_joiner;
 use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence};
 use crate::tokenizer::AnalyzedToken;
 
-const ZWNJ: char = '\u{200c}';
-const ZWJ: char = '\u{200d}';
-const HALANTA: char = '्';
+pub(super) const ZWNJ: char = '\u{200c}';
+pub(super) const ZWJ: char = '\u{200d}';
+pub(super) const HALANTA: char = '्';
 const RULE_CODE: &str = "3(ङ)-विभक्ति-ZWNJ";
 const EXPLANATION: &str = "हलन्त शब्दमा विभक्ति वा हरू जोड्दा अन्तिम वर्णको रूप जोगाउन बीचमा शून्य-चौडाइ अयोजक (ZWNJ, U+200C) राखिन्छ";
-const ENDINGS: &[&str] = &[
+pub(super) const ENDINGS: &[&str] = &[
     "हरू",
     "द्वारा",
     "देखि",
@@ -65,13 +66,25 @@ fn is_nominal_headword(word: &str, lex: &Kosha) -> bool {
 }
 
 pub(super) fn check_word_joiner(word: &str) -> Option<Diagnostic> {
-    joined_form(word).map(|correction| Diagnostic {
+    let (correction, rule_code, explanation) = if let Some(joined) = joined_form(word) {
+        let correction = ra_ya_joiner::supported_spelling(&joined).unwrap_or(joined);
+        (correction, RULE_CODE, EXPLANATION)
+    } else {
+        let correction = ra_ya_joiner::supported_spelling(word)?;
+        let explanation = if correction.matches(ZWJ).count() > word.matches(ZWJ).count() {
+            ra_ya_joiner::ADD_EXPLANATION
+        } else {
+            ra_ya_joiner::REMOVE_EXPLANATION
+        };
+        (correction, ra_ya_joiner::RULE_CODE, explanation)
+    };
+    Some(Diagnostic {
         evidence: DiagnosticEvidence::Generalized,
         span: (0, word.len()),
         incorrect: word.to_string(),
         correction,
-        rule: Rule::VarnaVinyasNiyam(RULE_CODE),
-        explanation: EXPLANATION.to_string(),
+        rule: Rule::VarnaVinyasNiyam(rule_code),
+        explanation: explanation.to_string(),
         category: DiagnosticCategory::Halanta,
         kind: DiagnosticKind::Variant,
         confidence: 0.72,
@@ -98,7 +111,7 @@ pub(super) fn add_halanta_joiner_diagnostics(
     }
 }
 
-/// Never suggest a fused form: rewrite each word of an existing correction.
+/// Never suggest a fused or unsupported form: rewrite each word of an existing correction.
 pub(super) fn apply_joiner_to_correction(diagnostic: &mut Diagnostic) {
     if diagnostic.incorrect == diagnostic.correction {
         return;
@@ -122,8 +135,10 @@ fn add_joiners(text: &mut String) {
     while !rest.is_empty() {
         let word_len = rest.find(|c| !is_word_char(c)).unwrap_or(rest.len());
         let (word, tail) = rest.split_at(word_len);
-        match joined_form(word) {
-            Some(joined) => output.push_str(&joined),
+        let joined = joined_form(word);
+        let word = joined.as_deref().unwrap_or(word);
+        match ra_ya_joiner::supported_spelling(word) {
+            Some(spelling) => output.push_str(&spelling),
             None => output.push_str(word),
         }
         let gap_len = tail.find(is_word_char).unwrap_or(tail.len());

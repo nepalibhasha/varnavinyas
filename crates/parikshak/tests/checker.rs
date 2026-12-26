@@ -2381,7 +2381,7 @@ fn attested_inflected_forms_and_alternate_affix_analyses_propagate_stem_rules() 
         "भीमले",
         "तीरतिर",
         "राति उड्ने जन्तु।",
-        "दिनभरि काम गर्यो।",
+        "दिनभरि काम गर्‍यो।",
     ] {
         let diags = check_text(clean);
         assert!(

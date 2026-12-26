@@ -25,6 +25,7 @@ mod padayog;
 mod padayog_rules;
 mod particles;
 mod punctuation;
+mod ra_ya_joiner;
 mod style_variants;
 mod tiryak;
 mod title_name_phrases;

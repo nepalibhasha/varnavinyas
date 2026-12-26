@@ -199,6 +199,13 @@ export const RULES_SECTIONS = [
         examples: ['संसद्मा -> संसद्‌मा', 'श्रीमान्को -> श्रीमान्‌को'],
       },
       {
+        id: 'ra-ya-zwj',
+        label: 'र्‍य र र्य (ZWJ)',
+        status: 'implemented',
+        summary: 'शब्दकोश वा क्रियारूपको प्रमाण भएका नेपाली मूलका शब्दमा ZWJ (U+200D) राखेर र्‍य, र संस्कृत तत्सम शब्दमा रेफसहित र्य लेख्ने सुझाव। प्रज्ञाका स्रोतमा यसको छुट्टै नियम नभेटिएकाले यो त्रुटि होइन, वैकल्पिक सुझाव हो।',
+        examples: ['भर्याङ -> भर्‍याङ', 'गर्यो -> गर्‍यो', 'सूर्‍य -> सूर्य'],
+      },
+      {
         id: 'nga-ajanta',
         label: 'अजन्त प्रयोग',
         status: 'implemented',
@@ -528,6 +535,7 @@ const TARGET_MATCHERS = {
     { test: /3\(ख\)\(आ\)-/, targetId: 'kha-aa' },
   ],
   Halanta: [
+    { test: /ra-ya-ZWJ/, targetId: 'ra-ya-zwj' },
     { test: /विभक्ति-ZWNJ/, targetId: 'nga-vibhakti-zwnj' },
     { test: /हलन्त/, targetId: 'nga-halanta' },
     { test: /अजन्त/, targetId: 'nga-ajanta' },

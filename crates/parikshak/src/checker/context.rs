@@ -245,6 +245,7 @@ fn looks_like_case_marked_or_possessive(surface: &str) -> bool {
 }
 
 fn looks_like_finite_verb(surface: &str) -> bool {
+    let surface = varnavinyas_akshar::orthographic_lookup_form(surface);
     surface.ends_with("छ")
         || surface.ends_with("छन्")
         || surface.ends_with("छु")
