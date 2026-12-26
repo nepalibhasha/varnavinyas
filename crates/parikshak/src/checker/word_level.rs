@@ -31,17 +31,19 @@ fn lexically_supported(word: &str, lex: &varnavinyas_kosha::Kosha) -> bool {
 }
 
 fn has_known_compound_split(word: &str, lex: &varnavinyas_kosha::Kosha) -> bool {
+    const MAX_COMPOUND_CHARS: usize = 64;
     let total_chars = word.chars().count();
-    if total_chars < 4 {
+    if !(4..=MAX_COMPOUND_CHARS).contains(&total_chars) {
         return false;
     }
 
-    for (idx, _) in word.char_indices().skip(1) {
-        let left = &word[..idx];
-        let right = &word[idx..];
-        if left.chars().count() < 2 || right.chars().count() < 2 {
+    for (left_chars, (idx, _)) in word.char_indices().enumerate().skip(1) {
+        let right_chars = total_chars - left_chars;
+        if left_chars < 2 || right_chars < 2 {
             continue;
         }
+        let left = &word[..idx];
+        let right = &word[idx..];
         if lexically_supported(left, lex) && lexically_supported(right, lex) {
             return true;
         }

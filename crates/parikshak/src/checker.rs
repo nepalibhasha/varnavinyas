@@ -100,6 +100,10 @@ fn check_word_tagged(word: &str, options: CheckOptions) -> Option<(Diagnostic, D
 }
 
 fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
+    const MAX_CHECK_WORD_CHARS: usize = 128;
+    if word.is_empty() || word.chars().count() > MAX_CHECK_WORD_CHARS {
+        return None;
+    }
     if let std::borrow::Cow::Owned(lookup) = varnavinyas_akshar::orthographic_lookup_form(word) {
         return check_word_raw(&lookup).map(|(mut diagnostic, pass)| {
             diagnostic.span = (0, word.len());

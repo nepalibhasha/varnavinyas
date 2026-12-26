@@ -2550,3 +2550,46 @@ fn dvi_headword_and_non_verb_nu_nouns_stay_clean_while_verbal_tiryak_remains_act
         }
     }
 }
+
+#[test]
+fn long_fused_tokens_do_not_backtrack_or_panic() {
+    // 4,400+ char fused Devanagari run ending in a multiword-samasa final token
+    // previously triggered exponential backtracking in `segment_multiword_samasa`.
+    let huge_fused = format!("{}आयोग", "नेपालसरकारकानूनमन्त्रालय".repeat(184));
+    assert!(huge_fused.chars().count() >= 4_400);
+
+    let start = std::time::Instant::now();
+    let diags = check_text(&huge_fused);
+    let elapsed = start.elapsed();
+    assert!(
+        elapsed < std::time::Duration::from_secs(2),
+        "expected guarded long fused token to finish quickly, took {elapsed:?}"
+    );
+    assert!(
+        diags.is_empty(),
+        "oversized fused token should be skipped rather than flagged, got: {diags:?}"
+    );
+
+    // Boundary checks: >128-char token skipped by `check_word`, >64-char samasa skipped,
+    // while valid multiword samasa splits under the 64-char limit still work.
+    let over_word_limit = "क".repeat(129);
+    assert!(check_word(&over_word_limit).is_none());
+
+    let over_samasa_limit = format!("{}आयोग", "लोकसेवा".repeat(10));
+    assert!(over_samasa_limit.chars().count() > 64);
+    assert!(check_text(&over_samasa_limit).is_empty());
+
+    for (wrong, expected) in [
+        ("मानवअधिकारआयोग", "मानव अधिकार आयोग"),
+        ("लोकसेवाआयोग", "लोक सेवा आयोग"),
+        ("अख्तियारदुरुपयोगअनुसन्धानआयोग", "अख्तियार दुरुपयोग अनुसन्धान आयोग"),
+    ] {
+        let split_diags = check_text(wrong);
+        assert!(
+            split_diags
+                .iter()
+                .any(|d| d.incorrect == wrong && d.correction == expected),
+            "valid multiword samasa {wrong:?} must still split to {expected:?}, got: {split_diags:?}"
+        );
+    }
+}

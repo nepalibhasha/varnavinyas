@@ -143,31 +143,45 @@ pub(super) fn split_exact_reduplication(token: &str) -> Option<(&str, &str)> {
 }
 
 pub(super) fn segment_multiword_samasa(token: &str, max_parts: usize) -> Option<Vec<String>> {
-    fn recurse(token: &str, start: usize, max_parts: usize, out: &mut Vec<String>) -> bool {
+    const MAX_SAMASA_CHARS: usize = 64;
+    if !MULTIWORD_SAMASA_FINAL_TOKENS
+        .iter()
+        .any(|tail| token.ends_with(tail) && token.len() > tail.len())
+    {
+        return None;
+    }
+    if token.chars().count() > MAX_SAMASA_CHARS {
+        return None;
+    }
+
+    let boundaries: Vec<usize> = token.char_indices().map(|(idx, _)| idx).collect();
+    let mut failed = vec![false; boundaries.len() * max_parts];
+
+    fn recurse(
+        token: &str,
+        boundaries: &[usize],
+        start_pos: usize,
+        max_parts: usize,
+        out: &mut Vec<String>,
+        failed: &mut [bool],
+    ) -> bool {
         if out.len() >= max_parts {
             return false;
         }
-        if start == token.len() {
-            return out.len() >= 3
-                && out
-                    .last()
-                    .is_some_and(|tail| MULTIWORD_SAMASA_FINAL_TOKENS.contains(&tail.as_str()));
+        let fail_idx = start_pos * max_parts + out.len();
+        if failed[fail_idx] {
+            return false;
         }
+        let start = boundaries[start_pos];
+        let lex = kosha();
 
-        let mut split_points: Vec<usize> = token
-            .char_indices()
-            .map(|(idx, _)| idx)
-            .filter(|&idx| idx > start)
-            .collect();
-        split_points.reverse();
-
-        for idx in split_points {
+        for pos in ((start_pos + 1)..boundaries.len()).rev() {
+            let idx = boundaries[pos];
             let part = &token[start..idx];
-            if part.chars().count() < 2
+            let part_chars = pos - start_pos;
+            if part_chars < 2
                 || varnavinyas_akshar::split_aksharas(part).len() < 2
-                || kosha()
-                    .lookup(part)
-                    .is_some_and(|e| e.pos.starts_with("उपसर्ग"))
+                || lex.lookup(part).is_some_and(|e| e.pos.starts_with("उपसर्ग"))
             {
                 continue;
             }
@@ -176,20 +190,19 @@ pub(super) fn segment_multiword_samasa(token: &str, max_parts: usize) -> Option<
             }
 
             out.push(part.to_string());
-            if recurse(token, idx, max_parts, out) {
+            if recurse(token, boundaries, pos, max_parts, out, failed) {
                 return true;
             }
             out.pop();
         }
 
         let tail = &token[start..];
-        if tail.chars().count() >= 2
-            && varnavinyas_akshar::split_aksharas(tail).len() >= 2
-            && !kosha()
-                .lookup(tail)
-                .is_some_and(|e| e.pos.starts_with("उपसर्ग"))
-            && (candidate_is_supported(tail) || candidate_is_name_like(tail))
+        let tail_chars = boundaries.len() - start_pos;
+        if tail_chars >= 2
             && MULTIWORD_SAMASA_FINAL_TOKENS.contains(&tail)
+            && varnavinyas_akshar::split_aksharas(tail).len() >= 2
+            && !lex.lookup(tail).is_some_and(|e| e.pos.starts_with("उपसर्ग"))
+            && (candidate_is_supported(tail) || candidate_is_name_like(tail))
         {
             out.push(tail.to_string());
             if out.len() >= 3 {
@@ -198,11 +211,12 @@ pub(super) fn segment_multiword_samasa(token: &str, max_parts: usize) -> Option<
             out.pop();
         }
 
+        failed[fail_idx] = true;
         false
     }
 
     let mut parts = Vec::new();
-    if recurse(token, 0, max_parts, &mut parts) {
+    if recurse(token, &boundaries, 0, max_parts, &mut parts, &mut failed) {
         Some(parts)
     } else {
         None

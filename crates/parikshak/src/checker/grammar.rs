@@ -21,7 +21,7 @@ pub(crate) fn add_grammar_diagnostics(
 
     for token in tokens {
         let span = (token.start, token.end);
-        if blocked_spans.contains(&span) {
+        if blocked_spans.contains(&span) || token.stem.chars().count() > 128 {
             continue;
         }
 
