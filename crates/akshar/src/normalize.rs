@@ -57,7 +57,8 @@ mod proptests {
 /// Remove Devanagari consonant shaping controls for lexical comparison only.
 ///
 /// ZWJ/ZWNJ after consonant+virama select glyph forms; they are retained in
-/// source text and must not become spelling corrections by themselves.
+/// source text and must not become spelling corrections by themselves. The one
+/// exception is the checker's optional halanta + विभक्ति joiner suggestion.
 /// See https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-12/
 /// This is deliberately separate from NFC normalization and preserves controls
 /// outside a Devanagari virama sequence (including emoji and other scripts).

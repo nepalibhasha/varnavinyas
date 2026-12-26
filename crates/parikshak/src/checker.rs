@@ -18,6 +18,7 @@ mod common;
 mod context;
 #[cfg(feature = "grammar-pass")]
 mod grammar;
+mod halanta_joiner;
 mod institutional_phrases;
 mod orthography_variants;
 mod padayog;
@@ -33,6 +34,9 @@ use arbitration::{DiagnosticPass, PassCollector};
 use context::add_context_diagnostics;
 #[cfg(feature = "grammar-pass")]
 use grammar::add_grammar_diagnostics;
+use halanta_joiner::{
+    add_halanta_joiner_diagnostics, apply_joiner_to_correction, check_word_joiner,
+};
 use orthography_variants::ACCEPTED_ORTHOGRAPHIC_VARIANTS;
 use padayog::{add_generalized_padayog_padabiyog_diagnostics, add_padayog_padabiyog_diagnostics};
 use punctuation::punctuation_diagnostics;
@@ -91,7 +95,12 @@ pub fn check_word(word: &str) -> Option<Diagnostic> {
 
 /// Check a single word with runtime options.
 pub fn check_word_with_options(word: &str, options: CheckOptions) -> Option<Diagnostic> {
-    check_word_tagged(word, options).map(|(diag, _)| diag)
+    check_word_tagged(word, options)
+        .map(|(mut diag, _)| {
+            apply_joiner_to_correction(&mut diag);
+            diag
+        })
+        .or_else(|| check_word_joiner(word))
 }
 
 fn check_word_tagged(word: &str, options: CheckOptions) -> Option<(Diagnostic, DiagnosticPass)> {
@@ -492,6 +501,9 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
     collector.run_pass(DiagnosticPass::Context, |diagnostics| {
         add_context_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
     });
+    collector.run_pass(DiagnosticPass::Word, |diagnostics| {
+        add_halanta_joiner_diagnostics(text, &tokens, diagnostics);
+    });
 
     if options.grammar {
         collector.run_pass(DiagnosticPass::Style, |diagnostics| {
@@ -527,6 +539,7 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
     if !options.include_noop_heuristics {
         diagnostics.retain(|d| !is_noop_heuristic_diagnostic(d));
     }
+    diagnostics.iter_mut().for_each(apply_joiner_to_correction);
 
     diagnostics.sort_by_key(|d| d.span.0);
     diagnostics
