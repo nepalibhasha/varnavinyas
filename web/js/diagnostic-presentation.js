@@ -47,3 +47,11 @@ export function renderDiagnosticComposition(diagnostic) {
   }
   return `<div class="diag-correction"><span class="diag-incorrect">${escapeHtml(diagnostic.incorrect)}</span></div>`;
 }
+
+/** Guidance for optional variants; the plain spelling always stays acceptable. */
+export function variantGuidance(diag) {
+  if (diag.rule_code === 'typography-halanta-zwnj') {
+    return 'दुवै रूप स्वीकार्य छन्। ZWNJ राख्ने वा नराख्ने भन्ने टाइपोग्राफीको छनोट मात्र हो; सबै त्रुटि सच्याउने कार्यले यसलाई बदल्दैन।';
+  }
+  return 'यो समीक्षा गरिएको प्रचलित रूप हो। चाहनुहुन्छ भने कडा रूप रोज्नुहोस्; सबै त्रुटि सच्याउने कार्यले यसलाई बदल्दैन।';
+}

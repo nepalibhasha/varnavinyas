@@ -9,7 +9,7 @@ import { debounce, escapeHtml, getWordAtCursor, CATEGORY_COLORS, CATEGORY_LABELS
 import { wrapRuleTooltip, getRuleSummary } from './rules-data.js';
 import { initInspector, showInspector, hideInspector, isInspectorActive } from './inspector.js';
 import { applyCorrections, canApplyDiagnostic, canBulkApplyDiagnostic } from './corrections.js';
-import { renderDiagnosticComposition, diagnosticDisplayState, diagnosticCountLabel } from './diagnostic-presentation.js';
+import { renderDiagnosticComposition, diagnosticDisplayState, diagnosticCountLabel, variantGuidance } from './diagnostic-presentation.js';
 import { DEFAULT_ORTHOGRAPHY_MODE, loadOrthographyMode, saveOrthographyMode, orthographyModeNote as getOrthographyModeNote } from './orthography-policy.js';
 
 let diagnostics = [];
@@ -236,7 +236,7 @@ function diagnosticGuidance(diag) {
     return "यो समास/विग्रह सूचना हो; पाठमा लागू गर्ने सुधार होइन।";
   }
   if (diag.kind === "Variant") {
-    return "यो समीक्षा गरिएको प्रचलित रूप हो। चाहनुहुन्छ भने कडा रूप रोज्नुहोस्; सबै त्रुटि सच्याउने कार्यले यसलाई बदल्दैन।";
+    return variantGuidance(diag);
   }
   if (isHeuristicDiagnostic(diag)) {
     return "यो सन्दर्भअनुसार छान्ने सुझाव हो।";
