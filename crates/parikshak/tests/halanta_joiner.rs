@@ -85,7 +85,7 @@ fn phrase_suggestions_and_grammar_notes_are_kept() {
     assert_eq!(found[0].correction, "श्रीमान्का लागि");
 
     // Every other style-mode finding is the same with or without the joiner.
-    for word in ["संसद्मा", "विद्वान्हरूको", "भगवान्ले"]
+    for (stem, ending) in [("संसद्", "मा"), ("विद्वान्", "हरूको"), ("भगवान्", "ले")]
     {
         let notes = |text: &str| {
             let options = CheckOptions {
@@ -98,11 +98,9 @@ fn phrase_suggestions_and_grammar_notes_are_kept() {
                 .map(|d| d.rule)
                 .collect::<Vec<_>>()
         };
-        assert_eq!(
-            notes(word),
-            notes(&word.replacen('्', "्\u{200c}", 1)),
-            "{word}"
-        );
+        let fused = format!("{stem}{ending}");
+        let joined = format!("{stem}\u{200c}{ending}");
+        assert_eq!(notes(&fused), notes(&joined), "{fused}");
     }
 }
 
