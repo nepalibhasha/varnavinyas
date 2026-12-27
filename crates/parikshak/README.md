@@ -225,6 +225,19 @@ Known gaps:
 - stronger noun-feature detection for `७(ग)`
 - fuller UI/source-reference integration across all surfaces
 
+### Optional halanta typography (ZWNJ)
+
+Owned by `src/checker/halanta_joiner.rs`, rule code `typography-halanta-zwnj`.
+
+With grammar/style checks enabled, the checker suggests U+200C between a halanta
+word and an attached `हरू` or विभक्ति (`संसद्मा` -> `संसद्‌मा`). This is a
+typography preference, not an Academy rule: the plain spelling is accepted by
+default, the result is always a `Variant`, and no other correction adds or
+replaces a joiner.
+
+It covers dictionary nouns, adjectives, and pronouns of two or more syllables,
+followed by `हरू`, one case ending, or both.
+
 ## Current Limits
 
 - Some higher-level diagnostics are still heuristic and intentionally conservative.

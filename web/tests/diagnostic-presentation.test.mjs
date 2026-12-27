@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderDiagnosticComposition, diagnosticDisplayState, diagnosticCountLabel } from '../js/diagnostic-presentation.js';
+import { renderDiagnosticComposition, diagnosticDisplayState, diagnosticCountLabel, variantGuidance } from '../js/diagnostic-presentation.js';
 
 globalThis.document = {
   createElement: () => ({ textContent: '', get innerHTML() {
@@ -49,4 +49,12 @@ test('counts distinguish strict errors, variants, uncertain suggestions, and inf
   assert.equal(diagnosticCountLabel([{ ...error, category_code: 'Punctuation' }],
     { punctuationStrict: false }), '0 त्रुटि, 1 सुझाव');
   assert.equal(diagnosticDisplayState({ ...error, confidence: undefined }), 'suggestion');
+});
+
+test('the ZWNJ suggestion is described as a typographic choice, not a stricter spelling', () => {
+  const zwnj = variantGuidance({ kind: 'Variant', rule_code: 'typography-halanta-zwnj' });
+  assert.match(zwnj, /दुवै रूप स्वीकार्य/);
+  assert.match(zwnj, /टाइपोग्राफी/);
+  assert.doesNotMatch(zwnj, /कडा रूप/);
+  assert.match(variantGuidance({ kind: 'Variant', rule_code: '3(ख)' }), /कडा रूप/);
 });
