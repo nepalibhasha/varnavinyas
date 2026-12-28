@@ -36,6 +36,28 @@ const SENTENCE_BOUND_NIPAT_REFERENCE_TOKENS: &[&str] = &[
 const SENTENCE_BOUND_NIPAT_SPLIT_TOKENS: &[&str] =
     &["अरे", "क्या", "क्यार", "खै", "नाइँ", "यारे", "सके", "हगि"];
 
+/// The command behind `word` when only recognized particles follow it
+/// (पठाऊपनि → पठाऊ). Particles do not change how a command is spelled; whether
+/// they should be written apart is a separate पदवियोग question.
+pub(super) fn command_before_particles(word: &str) -> Option<&str> {
+    if !word.contains('ऊ') {
+        return None;
+    }
+    varnavinyas_shabda::tables::PARTICLES
+        .iter()
+        .chain(WORD_BOUND_NIPAT_SPLIT_TOKENS)
+        // Emphatic कै is a genitive, so it follows nouns and not commands.
+        .filter(|particle| **particle != "कै")
+        .filter_map(|particle| word.strip_suffix(particle))
+        .find_map(|rest| {
+            if varnavinyas_prakriya::is_supported_uu_command(rest) {
+                Some(rest)
+            } else {
+                command_before_particles(rest)
+            }
+        })
+}
+
 fn suffix_left_candidates<'a>(token: &'a str, suffix: &str) -> Vec<&'a str> {
     let mut candidates = Vec::new();
     let token_len = token.chars().count();
@@ -121,6 +143,11 @@ fn add_word_bound_nipat_split(
 
     for &suffix in WORD_BOUND_NIPAT_SPLIT_TOKENS {
         for left in suffix_left_candidates(token, suffix) {
+            // पराऊनि is पराऊ + नि. Do not reuse the न as पराऊन + नि.
+            let shares_onset = left.len() + suffix.len() != token.len();
+            if shares_onset && command_before_particles(token).is_some() {
+                continue;
+            }
             let normalized_left = normalize_joined_word(left).unwrap_or_else(|| left.to_string());
             if !candidate_is_supported(left) && !candidate_is_supported(&normalized_left) {
                 continue;

@@ -1,4 +1,7 @@
-use varnavinyas_prakriya::{collect_rule_hits, derive};
+use varnavinyas_prakriya::{
+    DiagnosticKind, RuleCategory, collect_rule_hits, derive, final_u_nominal_reading,
+    is_supported_uu_command,
+};
 
 #[test]
 fn lexical_categories_are_not_inferred_from_another_words_ending() {
@@ -258,19 +261,97 @@ fn dictionary_commands_in_uu_are_never_hard_errors() {
         let Some((word, pos)) = line.split_once('\t') else {
             continue;
         };
-        if !pos.contains("क्रिया") || word.contains(char::is_whitespace) {
+        if !varnavinyas_kosha::part_of_speech::is_verb(pos) || word.contains(char::is_whitespace) {
             continue;
         }
         let Some(stem) = word.strip_suffix("ाउनु") else {
             continue;
         };
-        let command = format!("{stem}ाऊ");
-        let prakriya = derive(&command);
-        assert!(
-            prakriya.is_correct || prakriya.kind == varnavinyas_prakriya::DiagnosticKind::Ambiguous,
-            "{command} is the command form of {word}: {prakriya:?}"
-        );
+        for command in [format!("{stem}ाऊ"), format!("न{stem}ाऊ")] {
+            let prakriya = derive(&command);
+            assert!(
+                prakriya.is_correct || prakriya.kind == DiagnosticKind::Ambiguous,
+                "{command} is a command form of {word}: {prakriya:?}"
+            );
+        }
         checked += 1;
     }
     assert!(checked > 2_500, "only {checked} commands were checked");
+}
+
+#[test]
+fn command_evidence_needs_a_vowel_stem_and_a_dictionary_verb() {
+    for command in [
+        "खाऊ",
+        "जाऊ",
+        "गाऊ",
+        "देखाऊ",
+        "आऊ",
+        "पिऊ",
+        "जिऊ",
+        "नखाऊ",
+        "नआऊ",
+        "नदेखाऊ",
+        "नपिऊ",
+    ] {
+        assert!(is_supported_uu_command(command), "{command}");
+    }
+    for other in [
+        // A consonant stem never takes an independent ऊ.
+        "पढऊ",
+        "गरऊ",
+        "खेलऊ",
+        "देखऊ",
+        "बचऊ",
+        "बोलऊ",
+        "नपढऊ",
+        // The command vowel differs from the infinitive: धोऊ, देऊ.
+        "धुऊ",
+        "दिऊ",
+        // गुनुगुनु is an adverb (क्रियाविशेषण), not a verb.
+        "गुनुगुऊ",
+        "घाऊ",
+        "ऊ",
+        "नऊ",
+        "",
+        "मन खाऊ",
+        "खाऊ ",
+    ] {
+        assert!(!is_supported_uu_command(other), "{other:?}");
+    }
+}
+
+#[test]
+fn command_winners_are_stable_and_not_duplicated() {
+    for (word, output) in [
+        ("टिकाऊ", Some("टिकाउ")),
+        ("खाउ", Some("खाऊ")),
+        ("देखाऊ", None),
+    ] {
+        let winner = derive(word);
+        let hits = collect_rule_hits(word);
+        let outputs: Vec<_> = hits.iter().map(|h| h.prakriya.output.as_str()).collect();
+        assert_eq!(outputs, output.into_iter().collect::<Vec<_>>(), "{word}");
+        match hits.first() {
+            Some(hit) => {
+                assert_eq!(hit.spec_id, Some("hd-final-u-command"), "{word}");
+                assert_eq!(winner.output, hit.prakriya.output);
+                assert_eq!(winner.kind, DiagnosticKind::Ambiguous);
+                assert_eq!(winner.kind, hit.kind);
+                assert_eq!(winner.category, Some(hit.category));
+                assert_eq!(winner.steps.len(), hit.prakriya.steps.len());
+            }
+            None => assert!(winner.is_correct, "{word}: {winner:?}"),
+        }
+    }
+}
+
+#[test]
+fn nominal_reading_carries_its_own_metadata() {
+    let reading = final_u_nominal_reading("टिकाऊ").expect("टिकाउ");
+    assert_eq!(reading.output, "टिकाउ");
+    assert_eq!(reading.category, Some(RuleCategory::HrasvaDirgha));
+    assert_eq!(reading.kind, DiagnosticKind::Ambiguous);
+    // No verb घाउनु exists, so घाऊ is not a competing command.
+    assert!(final_u_nominal_reading("घाऊ").is_none());
 }

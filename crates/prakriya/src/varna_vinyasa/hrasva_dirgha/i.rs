@@ -204,9 +204,14 @@ const SOURCE_LISTED_U_NOMINALS: &[&str] = &[
     "दाउ",   // PS (ढ)
 ];
 
+/// Short spellings of the commands that PS (म) lists with ऊ (खाऊ, गाऊ, जाऊ) and
+/// Notice 3(ग)(आ)-ओ-2 lists with ओ (जाओ, खाओ, गाओ).
+const SOURCE_LISTED_SHORT_COMMANDS: &[(&str, &str)] =
+    &[("खाउ", "खाऊ"), ("गाउ", "गाऊ"), ("जाउ", "जाऊ")];
+
 /// Non-blocking suggestions for a word that may be a command. Without the
 /// sentence, टिकाऊ can be a command or the adjective टिकाउ, and खाउ can be a
-/// short spelling of खाऊ (PS (म)) or of खाओ (Notice 3(ग)(आ)-ओ-2).
+/// short spelling of खाऊ or of खाओ.
 pub fn rule_final_u_command(input: &str) -> Option<Prakriya> {
     if let Some(nominal) = final_u_nominal_reading(input) {
         return SOURCE_LISTED_U_NOMINALS
@@ -214,15 +219,14 @@ pub fn rule_final_u_command(input: &str) -> Option<Prakriya> {
             .then_some(nominal);
     }
 
-    let lex = varnavinyas_kosha::kosha();
-    if lex.is_rule_protected(input) {
-        return None;
-    }
-    let stem = input.strip_suffix('उ').filter(|stem| stem.ends_with('ा'))?;
-    let output = format!("{stem}ऊ");
-    if !lex.is_correction_target(&format!("{stem}ओ")) || !is_supported_uu_command(&output) {
-        return None;
-    }
+    let (negation, positive) = match input.strip_prefix('न') {
+        Some(rest) => ("न", rest),
+        None => ("", input),
+    };
+    let (_, long) = SOURCE_LISTED_SHORT_COMMANDS
+        .iter()
+        .find(|(short, _)| *short == positive)?;
+    let output = format!("{negation}{long}");
     Some(Prakriya::corrected(
         input,
         &output,
@@ -242,8 +246,10 @@ pub fn final_u_nominal_reading(input: &str) -> Option<Prakriya> {
     if !is_supported_uu_command(input) {
         return None;
     }
+    let lex = varnavinyas_kosha::kosha();
     final_hrasva_correction(input)
-        .filter(|p| varnavinyas_kosha::kosha().lookup(&p.output).is_some())
+        .filter(|p| lex.lookup(&p.output).is_some() && lex.is_correction_target(&p.output))
+        .map(|p| p.with_metadata(RuleCategory::HrasvaDirgha, DiagnosticKind::Ambiguous))
 }
 
 pub fn rule_final_hrasva_endings(input: &str) -> Option<Prakriya> {
