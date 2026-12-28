@@ -17,6 +17,8 @@ If another crate needs to reason about Devanagari structure, it should generally
 
 - `classify(char)` -> classify a codepoint into Devanagari character categories
 - `normalize(&str)` -> normalize text before analysis
+- `orthographic_lookup_form(&str)` -> drop Devanagari ZWNJ/ZWJ for comparison only
+- `restore_shaping_controls(source, correction)` -> put those ZWNJ/ZWJ back into a correction
 - `split_aksharas(&str)` -> segment text into akshara units with byte spans
 - vowel helpers such as `hrasva_to_dirgha`, `dirgha_to_hrasva`, `svar_to_matra`
 - consonant helpers such as `varga`, `panchham_of`, `is_voiced`
