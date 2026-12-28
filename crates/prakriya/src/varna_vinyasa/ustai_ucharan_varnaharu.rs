@@ -2,6 +2,7 @@ use crate::model::rule::Rule;
 use crate::model::rule_spec::{DiagnosticKind, RuleCategory, RuleSpec};
 
 mod ba_va;
+mod competing;
 mod gya_gyan;
 mod ksha_chhya;
 mod ri_kri;
@@ -9,6 +10,7 @@ mod sibilant;
 mod ya_e;
 
 pub use ba_va::rule_ba_va;
+pub use competing::rule_competing_spelling;
 pub use gya_gyan::rule_gya_gyan;
 pub use ksha_chhya::rule_ksha_chhya;
 pub use ri_kri::rule_ri_kri;
@@ -32,6 +34,17 @@ pub use ya_e::rule_ya_e;
 //   registry ordering are used to preserve auditability against the notice text.
 // - Broad lexical inventories in the document are represented as guard logic
 //   rather than exhaustive in-code wordlists.
+
+// Runs before the श/ष/स and क्ष/छ rules, which stay visible as alternates.
+// The evidence is dictionary nearness, so it cites no Academy subrule.
+pub const SPEC_COMPETING_SPELLING: RuleSpec = RuleSpec {
+    id: "ortho-competing-spelling",
+    category: RuleCategory::ShuddhaTable,
+    kind: DiagnosticKind::Ambiguous,
+    priority: 305,
+    citation: Rule::ShuddhaAshuddha("unknown"),
+    examples: &[("पछी", "पछि"), ("गनेश", "गणेश")],
+};
 
 // (अ) 'श, ष, स' को प्रयोग
 // Document subrules:

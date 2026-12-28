@@ -1,0 +1,106 @@
+//! Issue #12: a consonant rule must not turn a misspelling into a different word.
+
+use varnavinyas_parikshak::{Diagnostic, check_text, check_word};
+use varnavinyas_prakriya::DiagnosticKind;
+
+fn diagnose(word: &str) -> Diagnostic {
+    check_word(word).unwrap_or_else(|| panic!("{word} should be diagnosed"))
+}
+
+/// The closer word comes first, the rule's word is an alternate, and neither is
+/// applied by Fix All.
+fn assert_competing(word: &str, suggestion: &str, alternate: &str) {
+    let diagnostic = diagnose(word);
+    assert_eq!(diagnostic.kind, DiagnosticKind::Ambiguous, "{word}");
+    assert_eq!(diagnostic.correction, suggestion, "{word}");
+    assert!(diagnostic.confidence < 0.8, "{word}");
+    assert!(
+        diagnostic
+            .alternate_reasons
+            .iter()
+            .any(|reason| reason.correction.as_deref() == Some(alternate)),
+        "{word} should keep {alternate} as an alternate: {diagnostic:?}"
+    );
+}
+
+#[test]
+fn closer_headword_is_suggested_without_blocking() {
+    for (word, suggestion, alternate) in [
+        ("पछी", "पछि", "पक्षी"),
+        ("पक्षि", "पक्षी", "पछि"),
+        ("गनेश", "गणेश", "गनेस"),
+        ("दक्षिन", "दक्षिण", "दच्छिन"),
+        ("लक्ष्मन", "लक्ष्मण", "लछ्मन"),
+        ("शरन", "शरण", "सरन"),
+    ] {
+        assert_competing(word, suggestion, alternate);
+    }
+}
+
+#[test]
+fn endings_stay_on_both_readings() {
+    for (word, suggestion, alternate) in [
+        ("पछीको", "पछिको", "पक्षीको"),
+        ("पछीबाट", "पछिबाट", "पक्षीबाट"),
+        ("पछीले", "पछिले", "पक्षीले"),
+        ("गनेशले", "गणेशले", "गनेसले"),
+        ("गनेशको", "गणेशको", "गनेसको"),
+        ("गनेशहरू", "गणेशहरू", "गनेसहरू"),
+    ] {
+        assert_competing(word, suggestion, alternate);
+    }
+}
+
+#[test]
+fn sentences_have_no_error_to_apply() {
+    for text in [
+        "पहिले काम गर, पछी खेल।",
+        "यो पछी उड्न सक्दैन।",
+        "गनेशले भन्यो।",
+        "दक्षिनबाट हावा आयो।",
+    ] {
+        let errors: Vec<_> = check_text(text)
+            .into_iter()
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .collect();
+        assert!(errors.is_empty(), "{text}: {errors:?}");
+    }
+}
+
+#[test]
+fn clear_corrections_from_the_same_rules_stay_errors() {
+    for (word, correction) in [
+        ("अछर", "अक्षर"),
+        ("लछ्य", "लक्ष्य"),
+        ("शडक", "सडक"),
+        // ईक्षा and शहीद are headwords, but these pairs are reviewed.
+        ("इक्षा", "इच्छा"),
+        ("शहिद", "सहिद"),
+        // महीश is a headword, but this is not a rewrite to स.
+        ("महिश", "महिष"),
+        // A numbered vowel rule already settles these.
+        ("ईच्छा", "इच्छा"),
+        ("शीर", "शिर"),
+    ] {
+        let diagnostic = diagnose(word);
+        assert_eq!(diagnostic.kind, DiagnosticKind::Error, "{word}");
+        assert_eq!(diagnostic.correction, correction, "{word}");
+    }
+}
+
+#[test]
+fn correct_spellings_are_accepted() {
+    for word in [
+        "पछि",
+        "पछिबाट",
+        "पक्षी",
+        "पक्षीको",
+        "गणेश",
+        "गणेशले",
+        "गनेस",
+        "दक्षिण",
+    ] {
+        let diagnostic = check_word(word);
+        assert!(diagnostic.is_none(), "{word}: {diagnostic:?}");
+    }
+}

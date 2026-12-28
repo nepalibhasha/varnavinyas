@@ -441,6 +441,7 @@ mod tests {
             "hd-kosha-backed",
             // orthographic
             "ortho-chandrabindu",
+            "ortho-competing-spelling",
             "ortho-sibilant",
             "ortho-ri-kri",
             "ortho-ba-va",

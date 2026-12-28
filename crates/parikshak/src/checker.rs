@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::DiagnosticKind;
-use varnavinyas_prakriya::Rule;
+use varnavinyas_prakriya::{Rule, rule_competing_spelling};
 use varnavinyas_shabda::{
     AffixAnalysis, AffixKind, StemSupport, analyze_affixes, has_supported_analysis,
 };
@@ -147,6 +147,10 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         return Some((diag, DiagnosticPass::Word));
     }
 
+    if let Some(diag) = check_inflected_competing_spelling(word, lex) {
+        return Some((diag, DiagnosticPass::Word));
+    }
+
     match resolve_inflected_word(word, lex) {
         InflectedResolution::Diagnostic(diag) => return Some((diag, DiagnosticPass::Word)),
         InflectedResolution::CleanHeadwordInflection => return None,
@@ -224,6 +228,25 @@ fn is_inflectional_suffix_stack(analysis: &AffixAnalysis) -> bool {
                     | AffixKind::Postposition
                     | AffixKind::ComparisonMarker
             )
+        })
+}
+
+/// An ending does not settle which word was meant: पछीको can be पछिको or
+/// पक्षीको. Keep the stem's suggestion ahead of the whole-word vowel rules.
+fn check_inflected_competing_spelling(
+    word: &str,
+    lex: &varnavinyas_kosha::Kosha,
+) -> Option<Diagnostic> {
+    if lex.contains(word) || !word.contains(['श', 'ष', 'छ']) {
+        return None;
+    }
+    detachment_candidates(word, lex)
+        .into_iter()
+        .filter(|(stem, _)| rule_competing_spelling(stem).is_some())
+        .find_map(|(stem, detached)| {
+            let diag = check_word_rules(&stem)
+                .filter(|diag| matches!(diag.kind, DiagnosticKind::Ambiguous))?;
+            Some(reattach_detached_diagnostic(diag, word, &detached))
         })
 }
 
@@ -378,6 +401,12 @@ fn reattach_detached_diagnostic(mut diag: Diagnostic, word: &str, detached: &str
     diag.span = (0, word.len());
     diag.incorrect = word.to_string();
     diag.correction.push_str(detached);
+    // Alternates replace the same token, so they need the ending too.
+    for reason in &mut diag.alternate_reasons {
+        if let Some(correction) = &mut reason.correction {
+            correction.push_str(detached);
+        }
+    }
     diag
 }
 
