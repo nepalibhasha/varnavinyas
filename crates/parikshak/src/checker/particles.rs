@@ -7,6 +7,7 @@ use varnavinyas_shabda::{Origin, classify, has_supported_analysis};
 use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticReason};
 use crate::tokenizer::{AnalyzedToken, should_prefer_whole_word_over_short_nipat_split};
 
+use super::arbitration::overlaps_existing_span;
 use super::common::is_word_boundary;
 use super::padayog_rules::PADAYOG_PADABIYOG_RULES;
 
@@ -241,11 +242,8 @@ fn push_visarga_or_split_suggestion(
     text: &str,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    // A firmer correction keeps the span. A nearby-word guess does not.
-    let has_firm_correction = diagnostics
-        .iter()
-        .any(|d| d.span == span && !matches!(d.kind, DiagnosticKind::Ambiguous));
-    if has_firm_correction || !is_word_boundary(text, span.0, span.1) {
+    // A firmer correction touching the span keeps it. A nearby-word guess does not.
+    if overlaps_existing_span(diagnostics, span) || !is_word_boundary(text, span.0, span.1) {
         return;
     }
     diagnostics.push(Diagnostic {
@@ -354,4 +352,53 @@ fn normalize_joined_word(candidate: &str) -> Option<String> {
         return Some(format!("{base}सँग"));
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn diagnostic(text: &str, span: (usize, usize), kind: DiagnosticKind) -> Diagnostic {
+        Diagnostic {
+            evidence: crate::DiagnosticEvidence::Generalized,
+            span,
+            incorrect: text[span.0..span.1].to_string(),
+            correction: "x".to_string(),
+            rule: Rule::VarnaVinyasNiyam("3(घ)"),
+            explanation: String::new(),
+            category: DiagnosticCategory::ShuddhaTable,
+            kind,
+            confidence: 1.0,
+            alternate_reasons: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn missing_visarga_yields_to_any_firm_overlap() {
+        let text = "यो मूलत आर्थिक";
+        let start = text.find("मूलत").unwrap();
+        let token = (start, start + "मूलत".len());
+        let phrase = (0, token.1);
+        let neighbor = (token.1 + 1, text.len());
+
+        for (span, kind, offered) in [
+            (token, DiagnosticKind::Error, false),
+            (phrase, DiagnosticKind::Error, false),
+            (phrase, DiagnosticKind::Variant, false),
+            (token, DiagnosticKind::Ambiguous, true),
+            (phrase, DiagnosticKind::Ambiguous, true),
+            (neighbor, DiagnosticKind::Error, true),
+        ] {
+            let mut diagnostics = vec![diagnostic(text, span, kind)];
+            push_visarga_or_split_suggestion(
+                "मूलत",
+                "मूलतः".to_string(),
+                "मूल त".to_string(),
+                token,
+                text,
+                &mut diagnostics,
+            );
+            assert_eq!(diagnostics.len() == 2, offered, "{span:?} {kind:?}");
+        }
+    }
 }
