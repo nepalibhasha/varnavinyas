@@ -169,6 +169,7 @@ pub fn transform_negative(word: &str) -> Option<String> {
 
 #[cfg(feature = "vyakaran-mvp")]
 const CASE_SUFFIXES: &[(&str, Case)] = &[
+    ("द्वारा", Case::Instrumental),
     ("देखि", Case::Ablative),
     ("बाट", Case::Ablative),
     ("सँग", Case::Instrumental),
@@ -553,6 +554,24 @@ mod tests {
             .expect("expected nominal dative analysis");
         assert_eq!(m.features.number, Some(Number::Plural));
         assert_eq!(m.suffix.as_deref(), Some("हरूलाई"));
+    }
+
+    #[cfg(feature = "vyakaran-mvp")]
+    #[test]
+    fn dwara_marks_instrumental_with_or_without_plural() {
+        for (word, lemma, suffix, number) in [
+            ("परिषद्द्वारा", "परिषद्", "द्वारा", Number::Singular),
+            ("शिक्षकहरूद्वारा", "शिक्षक", "हरूद्वारा", Number::Plural),
+        ] {
+            let analyses = RuleBasedAnalyzer.analyze(word).unwrap();
+            assert!(
+                analyses.iter().any(|a| a.lemma == lemma
+                    && a.suffix.as_deref() == Some(suffix)
+                    && a.features.number == Some(number)
+                    && a.features.case == Some(Case::Instrumental)),
+                "{word}: {analyses:?}"
+            );
+        }
     }
 
     #[cfg(feature = "vyakaran-mvp")]
