@@ -21,8 +21,8 @@ pub fn derive(input: &str) -> Prakriya {
         prakriya.input = input.to_string();
         if prakriya.is_correct {
             prakriya.output = input.to_string();
-        } else if let Some(first) = prakriya.steps.first_mut() {
-            first.before = input.to_string();
+        } else {
+            restore_shaping_controls(&mut prakriya, input);
         }
         return prakriya;
     }
@@ -94,9 +94,7 @@ pub fn collect_rule_hits(input: &str) -> Vec<RuleHit> {
         let mut hits = collect_rule_hits(&lookup);
         for hit in &mut hits {
             hit.prakriya.input = input.to_string();
-            if let Some(first) = hit.prakriya.steps.first_mut() {
-                first.before = input.to_string();
-            }
+            restore_shaping_controls(&mut hit.prakriya, input);
         }
         return hits;
     }
@@ -110,6 +108,16 @@ pub fn collect_rule_hits(input: &str) -> Vec<RuleHit> {
     suppress_redundant_broad_fallbacks(&mut hits);
     hits.dedup_by(rule_hits_equivalent);
     hits
+}
+
+/// Rules ran on the lookup form; show the writer's joiners in every spelling.
+fn restore_shaping_controls(prakriya: &mut Prakriya, input: &str) {
+    let restore = |text: &str| varnavinyas_akshar::restore_shaping_controls(input, text);
+    prakriya.output = restore(&prakriya.output);
+    for step in &mut prakriya.steps {
+        step.before = restore(&step.before);
+        step.after = restore(&step.after);
+    }
 }
 
 fn suppress_redundant_broad_fallbacks(hits: &mut Vec<RuleHit>) {

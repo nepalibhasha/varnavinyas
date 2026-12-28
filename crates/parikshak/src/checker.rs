@@ -98,23 +98,29 @@ pub fn check_word_with_options(word: &str, options: CheckOptions) -> Option<Diag
 }
 
 fn check_word_tagged(word: &str, options: CheckOptions) -> Option<(Diagnostic, DiagnosticPass)> {
-    check_word_raw(word)
-        .map(|(diag, pass)| (apply_orthography_mode(diag, options.orthography_mode), pass))
-}
-
-fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     const MAX_CHECK_WORD_CHARS: usize = 128;
     if word.is_empty() || word.chars().count() > MAX_CHECK_WORD_CHARS {
         return None;
     }
-    if let std::borrow::Cow::Owned(lookup) = varnavinyas_akshar::orthographic_lookup_form(word) {
-        return check_word_raw(&lookup).map(|(mut diagnostic, pass)| {
-            diagnostic.span = (0, word.len());
-            diagnostic.incorrect = word.to_string();
-            (diagnostic, pass)
-        });
-    }
 
+    // Every check, including the mode policy, compares the lookup form. Put
+    // the writer's ZWNJ/ZWJ back only once the result is settled.
+    let lookup = varnavinyas_akshar::orthographic_lookup_form(word);
+    let (diag, pass) = check_word_raw(&lookup)?;
+    let mut diag = apply_orthography_mode(diag, options.orthography_mode);
+    if matches!(lookup, std::borrow::Cow::Owned(_)) {
+        let restore = |text: &str| varnavinyas_akshar::restore_shaping_controls(word, text);
+        diag.span = (0, word.len());
+        diag.incorrect = word.to_string();
+        diag.correction = restore(&diag.correction);
+        for reason in &mut diag.alternate_reasons {
+            reason.correction = reason.correction.as_deref().map(restore);
+        }
+    }
+    Some((diag, pass))
+}
+
+fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     if matches!(word, "नं" | "भाको" | "नभाको") {
         return None;
     }

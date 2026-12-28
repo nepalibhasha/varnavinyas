@@ -80,8 +80,8 @@ Typical full-text behavior:
 - `varnavinyas-prakriya`
 - `varnavinyas-lekhya`
 - `varnavinyas-kosha`
-- `varnavinyas-vyakaran` for lightweight verb evidence; its full MVP analyzer
-  and `varnavinyas-samasa` remain optional in grammar heuristic paths
+- `varnavinyas-vyakaran` for lightweight sentence and verb evidence.
+  The `grammar-pass` feature adds its MVP analyzer and `varnavinyas-samasa`.
 
 ## Design Notes
 
@@ -97,6 +97,11 @@ Presentation        -> CLI / web / LSP / bindings
 - `category_code` is a stable contract used across CLI, web, LSP, and bindings.
 - Text-level overlap arbitration is documented in [`ARBITRATION.md`](./ARBITRATION.md). Current precedence is `kind > specificity > pass > confidence`, with composite padayog rewrites allowed to subsume nested diagnostics only when the broader replacement already includes the nested correction.
 - Shared tokenization is the expected path for text-level passes; new passes should consume `AnalyzedToken`s instead of doing independent whitespace splitting.
+- The context pass groups existing tokens by sentence and passes borrowed
+  slices to [`vyakaran`](../vyakaran/README.md#sentence-evidence). Context rules
+  read the original spelling through `TokenInput::text()`. Reconstructing a
+  token from a guessed stem and suffix can duplicate a shared consonant.
+  This pass runs with `grammar: false`. Spelling decisions remain in `parikshak`.
 
 ## Text-Level Rule Coverage
 
@@ -237,6 +242,13 @@ replaces a joiner.
 
 It covers dictionary nouns, adjectives, and pronouns of two or more syllables,
 followed by `हरू`, one case ending, or both.
+
+### Joiners the writer typed
+
+Rules and lexicon lookups compare words without ZWNJ/ZWJ. Corrections and
+alternates then restore each typed joiner (`विद्वत्‌परिषदको` ->
+`विद्वत्‌परिषद्को`). A joiner is dropped only when the correction rewrites the
+consonant or halanta that carries it, or no consonant follows it any more.
 
 ## Current Limits
 
