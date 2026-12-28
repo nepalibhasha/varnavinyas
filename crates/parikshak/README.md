@@ -238,6 +238,13 @@ replaces a joiner.
 It covers dictionary nouns, adjectives, and pronouns of two or more syllables,
 followed by `हरू`, one case ending, or both.
 
+### Joiners the writer typed
+
+Rules and lexicon lookups compare words without ZWNJ/ZWJ. Corrections and
+alternates then restore each typed joiner (`विद्वत्‌परिषदको` ->
+`विद्वत्‌परिषद्को`). A joiner is dropped only when the correction rewrites the
+consonant or halanta that carries it, or no consonant follows it any more.
+
 ## Current Limits
 
 - Some higher-level diagnostics are still heuristic and intentionally conservative.
