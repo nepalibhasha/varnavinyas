@@ -19,7 +19,7 @@ varnavinyas-types = { workspace = true }
 varnavinyas-shabda = { workspace = true }
 varnavinyas-prakriya = { workspace = true }
 varnavinyas-lekhya = { workspace = true }
-varnavinyas-vyakaran = { workspace = true, features = ["verb-evidence"] }
+varnavinyas-vyakaran = { workspace = true, features = ["verb-evidence", "sentence-evidence"] }
 varnavinyas-samasa = { workspace = true, optional = true }
 serde = { workspace = true }
 thiserror = { workspace = true }

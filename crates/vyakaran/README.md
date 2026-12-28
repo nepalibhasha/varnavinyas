@@ -23,6 +23,10 @@ The crate defines:
 
 ## Current Implementations
 
+- `sentence::Sentence` borrows the original document and a slice of tokens
+  for one sentence. Enable `sentence-evidence` to use it independently of
+  `vyakaran-mvp`. The caller supplies the boundaries and implements
+  `TokenSpan` with UTF-8 byte offsets into the document.
 - `StubAnalyzer` -> explicit placeholder that returns `NotImplemented`
 - `RuleBasedAnalyzer` -> feature-gated MVP implementation
 - `verb_evidence::form_for_infinitive` -> lightweight, lexically supported
@@ -33,7 +37,23 @@ The crate defines:
   This is evidence for a possible reading, not a unique sentence role,
   gender/agreement decision or spelling correction.
 
-## Example
+## Sentence evidence
+
+Token indices start at zero in each sentence. Token spans keep the original
+document offsets. The sentence view reads the original spelling, including
+explicit joiners, and exposes the text between adjacent tokens.
+
+Call `TokenInput::readings()` only when a rule needs lexical evidence.
+For example, `मलाई` has both a noun reading and a possible pronoun reading
+with lemma `म` and suffix `लाई`. The marker alone leaves the case open.
+In `किताबहरूमा`, the suffix supports plural number and locative case.
+
+Readings currently cover dictionary parts of speech and a single plural
+marker, case marker, or both in that order. Unknown forms and tokens longer
+than 128 characters return no readings. An empty result says nothing about
+spelling correctness. The caller decides how to use competing readings.
+
+## Analyzer example
 
 ```rust
 use varnavinyas_vyakaran::{MorphAnalyzer, StubAnalyzer};
@@ -47,7 +67,7 @@ That example shows the current state honestly: the abstraction is in place, but 
 
 ## Used By
 
-- always-on contextual verb evidence and optional grammar-pass logic in
+- always-on sentence and verb evidence and optional grammar-pass logic in
   `varnavinyas-parikshak`
 - future deeper linguistic analysis paths
 
