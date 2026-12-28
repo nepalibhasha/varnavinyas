@@ -116,6 +116,10 @@ fn ka_rules() -> Vec<PatternRule> {
             apply: hrasva_dirgha::rule_kinship_tadbhav,
         },
         PatternRule {
+            spec: hrasva_dirgha::SPEC_FINAL_U_COMMAND,
+            apply: hrasva_dirgha::rule_final_u_command,
+        },
+        PatternRule {
             spec: hrasva_dirgha::SPEC_FINAL_HRASVA_ENDINGS,
             apply: hrasva_dirgha::rule_final_hrasva_endings,
         },

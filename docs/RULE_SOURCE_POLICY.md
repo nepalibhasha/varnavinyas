@@ -104,6 +104,11 @@ Current conflict resolutions
   - `PS-Saisanik-Vyakaran-Varnavinyas-Page-327-349.md` lists `वधू`, and the Sanskrit tatsam principle also supports `वधू`.
   - current policy: prefer `वधू`; treat the Notice `बधू` listing as a source defect for this word, not as a reason to generalize the broad ब-pattern over tatsam `वधू`.
   - current implementation: an exact `बधू -> वधू` exception in `ba_va.rs` precedes raw headword protection. It remains an error in both orthography modes; the exception does not generalize to other ब/व words.
+- `खाऊ` / `खाओ` command endings
+  - `Notices-pages-77-99.md` `3(ग)(आ)-ओ-2` lists `जाओ`, `खाओ`, and `गाओ`.
+  - `PS-Saisanik-Vyakaran-Varnavinyas-Page-327-349.md` `(म)` lists `जाऊ`, `खाऊ`, and `गाऊ`, among others.
+  - current policy: accept both sets and do not rewrite one to the other. Prefer the ऊ form when suggesting a correction for the short spelling `खाउ`, and keep that suggestion `Ambiguous`.
+  - current implementation: `rule_final_u_command` in `crates/prakriya/src/varna_vinyasa/hrasva_dirgha/i.rs`; the `ओ` rule in `ba_va.rs` leaves these commands alone.
 - final-dirgha exception inventory
   - `Notices-pages-77-99.md` states final `ति/धि/नि/टि/पि` classes broadly as hrasva.
   - `PS-Saisanik-Vyakaran-Varnavinyas-Page-327-349.md` adds exceptions whose word-final इ is conventionally dirgha: `श्रेणी`, `युवती`, `सूची`, `अञ्जली` / `श्रद्धाञ्जली`, `आवली` / `शब्दावली`, `औषधी`.

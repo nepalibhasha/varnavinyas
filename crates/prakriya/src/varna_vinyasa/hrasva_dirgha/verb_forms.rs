@@ -226,6 +226,13 @@ pub(super) fn is_supported_i_verb_form(word: &str) -> bool {
     positive(word) || word.strip_prefix('न').is_some_and(positive)
 }
 
+/// A long final ऊ marks a command or wish under PS (म): खाऊ, देखाऊ, नदेखाऊ.
+/// The infinitive may be -नु (खानु) or -उनु (देखाउनु).
+pub fn is_supported_uu_command(word: &str) -> bool {
+    word.strip_suffix('ऊ')
+        .is_some_and(has_active_or_negated_infinitive)
+}
+
 pub const SPEC_FINAL_I_VERB_DIRGHA: RuleSpec = RuleSpec {
     id: "hd-final-i-verb-dirgha",
     category: RuleCategory::HrasvaDirgha,

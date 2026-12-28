@@ -437,6 +437,7 @@ mod tests {
             "hd-final-i-verb-dirgha",
             "hd-dirgha-endings",
             "hd-kinship",
+            "hd-final-u-command",
             "hd-final-hrasva-endings",
             "hd-kosha-backed",
             // orthographic

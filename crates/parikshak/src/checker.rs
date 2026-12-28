@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::DiagnosticKind;
 use varnavinyas_prakriya::Rule;
+use varnavinyas_shabda::tables::{CASE_MARKERS, PLURAL_MARKERS};
 use varnavinyas_shabda::{
     AffixAnalysis, AffixKind, StemSupport, analyze_affixes, has_supported_analysis,
 };
@@ -40,7 +41,7 @@ use padayog::{add_generalized_padayog_padabiyog_diagnostics, add_padayog_padabiy
 use punctuation::punctuation_diagnostics;
 use style_variants::add_style_variant_diagnostics;
 use tiryak::{add_tiryak_diagnostics, check_word_tiryak};
-use word_level::{check_word_impl, check_word_rules};
+use word_level::{check_nominal_u_stem, check_word_impl, check_word_rules};
 
 /// Runtime options for `check_text_with_options`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -147,6 +148,10 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         return Some((diag, DiagnosticPass::Word));
     }
 
+    if let Some(diag) = check_inflected_nominal_u(word, lex) {
+        return Some((diag, DiagnosticPass::Word));
+    }
+
     match resolve_inflected_word(word, lex) {
         InflectedResolution::Diagnostic(diag) => return Some((diag, DiagnosticPass::Word)),
         InflectedResolution::CleanHeadwordInflection => return None,
@@ -224,6 +229,26 @@ fn is_inflectional_suffix_stack(analysis: &AffixAnalysis) -> bool {
                     | AffixKind::Postposition
                     | AffixKind::ComparisonMarker
             )
+        })
+}
+
+/// Commands never take हरू or a case ending, so घेराऊको can only be the noun
+/// घेराउ even though bare घेराऊ is ambiguous.
+fn check_inflected_nominal_u(word: &str, lex: &varnavinyas_kosha::Kosha) -> Option<Diagnostic> {
+    if !word.contains('ऊ') {
+        return None;
+    }
+    detachment_candidates(word, lex)
+        .into_iter()
+        .filter(|(_, detached)| {
+            CASE_MARKERS
+                .iter()
+                .chain(PLURAL_MARKERS)
+                .any(|ending| detached.starts_with(ending))
+        })
+        .find_map(|(stem, detached)| {
+            let diag = check_nominal_u_stem(&stem)?;
+            Some(reattach_detached_diagnostic(diag, word, &detached))
         })
 }
 

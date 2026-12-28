@@ -248,3 +248,29 @@ fn migrated_section3_forms_derive_via_pattern_rules_not_correction_table() {
         .collect();
     assert_eq!(purveli_codes, vec!["3(क)(अ)-13"]);
 }
+
+#[test]
+fn dictionary_commands_in_uu_are_never_hard_errors() {
+    // Issue #11: 592 of these were rewritten to a short उ.
+    let headwords = include_str!("../../../data/headwords.tsv");
+    let mut checked = 0;
+    for line in headwords.lines().skip(1) {
+        let Some((word, pos)) = line.split_once('\t') else {
+            continue;
+        };
+        if !pos.contains("क्रिया") || word.contains(char::is_whitespace) {
+            continue;
+        }
+        let Some(stem) = word.strip_suffix("ाउनु") else {
+            continue;
+        };
+        let command = format!("{stem}ाऊ");
+        let prakriya = derive(&command);
+        assert!(
+            prakriya.is_correct || prakriya.kind == varnavinyas_prakriya::DiagnosticKind::Ambiguous,
+            "{command} is the command form of {word}: {prakriya:?}"
+        );
+        checked += 1;
+    }
+    assert!(checked > 2_500, "only {checked} commands were checked");
+}

@@ -171,6 +171,15 @@ corrected using supported infinitive evidence under PS `(ब)/(भ)`; attested
 nouns/adverbs `भइ`, `पारि`, and `लेखि` retain their own meanings. The long case
 ending `लाई`, including `मलाई`, is preserved.
 
+Final ऊ is valid in commands and wishes under PS `(म)`. Forms such as `खाऊ`,
+`देखाऊ`, and `नदेखाऊ` are accepted when the dictionary has the `-नु` or `-उनु`
+infinitive. Seven of them, such as `टिकाऊ` and `घेराऊ`, also give an `Ambiguous`
+suggestion for the short noun or adjective (`टिकाउ`, `घेराउ`), because the sources
+list that short form by name. Other dictionary matches do not, so `बचाऊ` gives no
+suggestion for `बचाउ`. A plural or case ending rules out the
+command, so `घेराऊको -> घेराउको` stays an `Error`. The short commands `खाउ` and
+`जाउ` give an `Ambiguous` suggestion for `खाऊ` and `जाऊ`.
+
 ### Section 3 `(ख)` Chandrabindu / Shirbindu / Panchham
 
 Owned by `src/varna_vinyasa/chandrabindu_shirbindu.rs`, `src/varna_vinyasa/chandrabindu_shirbindu/*`, and `src/varna_vinyasa/panchham.rs`.
