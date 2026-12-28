@@ -175,7 +175,8 @@ Implemented highlights:
 - meaningful reduplication splits
 - nominal-verb splits
 - `... गरी` splits
-- nipat splits
+- nipat splits; when the joined token is also a headword without its final विसर्ग
+  (`मूलत`), an `Ambiguous` suggestion offers `मूलतः` first and `मूल त` as the alternate
 - `जना` splits
 - divisive-`न` splits
 - multi-word samasa splits
