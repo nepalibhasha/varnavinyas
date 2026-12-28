@@ -1,10 +1,9 @@
 //! Closer dictionary words that compete with a श/ष → स or क्ष/छ rewrite.
-use super::{rule_ksha_chhya, rule_sibilant};
+use super::{SPEC_COMPETING_SPELLING, rule_ksha_chhya, rule_sibilant};
 use crate::correction_table;
 use crate::model::prakriya::Prakriya;
 use crate::model::rule::Rule;
 use crate::model::step::Step;
-use crate::varna_vinyasa::hrasva_dirgha::rule_tadbhav_hrasva;
 use varnavinyas_kosha::kosha;
 
 const VOWEL_LENGTH_PAIRS: &[(char, char)] = &[('ि', 'ी'), ('ु', 'ू'), ('इ', 'ई'), ('उ', 'ऊ')];
@@ -16,32 +15,36 @@ const VOWEL_LENGTH_PAIRS: &[(char, char)] = &[('ि', 'ी'), ('ु', 'ू'), ('
 /// ("bird"). `गनेश` is one letter from `गणेश` and from the colloquial `गनेस`. The
 /// spelling alone does not decide between them, so this hit is non-blocking.
 /// The consonant rule still reports its own word as an alternate reason.
+///
+/// The engine drops this hit when a firmer rule gives the same word (ईच्छा →
+/// इच्छा, शीर → शिर).
 pub fn rule_competing_spelling(input: &str) -> Option<Prakriya> {
-    let has_rewritten_letter =
-        ['श', 'ष', 'छ'].iter().any(|c| input.contains(*c)) || input.contains("क्ष");
-    if !has_rewritten_letter {
+    // Cheap checks first: this runs on every word, including छ, हुन्छ and देश.
+    let has_sibilant = input.contains(['श', 'ष']);
+    if !(has_sibilant || input.contains('छ')) || !input.contains(is_replaceable) {
         return None;
     }
+    // The reviewed pair इक्षा → इच्छा (docs/tests/gold.toml) is not in doubt,
+    // although the rarer ईक्षा is also a headword.
+    if input == "इक्षा" || kosha().lookup(input).is_some() {
+        return None;
+    }
+    let output = closer_headword(input)?;
+
     // Other sibilant subrules, such as महिश → महिष, rest on their own context.
-    let rewrite = rule_sibilant(input)
+    let rewrite = has_sibilant
+        .then(|| rule_sibilant(input))
+        .flatten()
         .filter(|hit| {
             hit.steps
                 .iter()
                 .any(|step| matches!(step.rule.code(), "3(ग)(अ)-8" | "3(ग)(अ)-9"))
         })
         .or_else(|| rule_ksha_chhya(input))?;
-    // The reviewed pair इक्षा → इच्छा (docs/tests/gold.toml) is not in doubt,
-    // although the rarer ईक्षा is also a headword.
-    if rewrite.output.starts_with("इच्छ") {
+    if rewrite.output == output {
         return None;
     }
-    let output = closer_headword(input).filter(|word| *word != rewrite.output)?;
-    // A numbered vowel rule that reaches the same word is firmer evidence
-    // (ईच्छा → इच्छा, शीर → शिर), so leave that correction as an error.
-    if rule_tadbhav_hrasva(input).is_some_and(|hit| hit.output == output) {
-        return None;
-    }
-    Some(Prakriya::corrected(
+    let correction = Prakriya::corrected(
         input,
         &output,
         vec![Step::new(
@@ -50,7 +53,19 @@ pub fn rule_competing_spelling(input: &str) -> Option<Prakriya> {
             input,
             &output,
         )],
+    );
+    Some(correction.with_metadata(
+        SPEC_COMPETING_SPELLING.category,
+        SPEC_COMPETING_SPELLING.kind,
     ))
+}
+
+/// Letters that `closer_headword` can replace.
+fn is_replaceable(c: char) -> bool {
+    c == 'न'
+        || VOWEL_LENGTH_PAIRS
+            .iter()
+            .any(|&(short, long)| c == short || c == long)
 }
 
 /// A headword that differs from `input` only by one न → ण or one vowel length.

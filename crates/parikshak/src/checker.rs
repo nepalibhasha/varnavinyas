@@ -2,12 +2,12 @@ use std::collections::HashSet;
 
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::DiagnosticKind;
-use varnavinyas_prakriya::{Rule, rule_competing_spelling};
+use varnavinyas_prakriya::Rule;
 use varnavinyas_shabda::{
     AffixAnalysis, AffixKind, StemSupport, analyze_affixes, has_supported_analysis,
 };
 
-use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence};
+use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence, DiagnosticReason};
 use crate::tokenizer::{
     AnalyzedToken, best_supported_detachment, detachment_candidates,
     should_prefer_whole_word_over_short_nipat_split, tokenize_analyzed,
@@ -140,6 +140,10 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         return check_word_rules(word).map(|diag| (diag, DiagnosticPass::Word));
     }
 
+    if let Some(diag) = check_inflected_competing_spelling(word, lex) {
+        return Some((diag, DiagnosticPass::Word));
+    }
+
     // Explicit Section 4 / whole-word shuddha-table entries, or unattested
     // tokens that a rule corrects directly to an attested headword (e.g.
     // पुस्तीका -> पुस्तिका, पत्रीका -> पत्रिका), take precedence over
@@ -150,10 +154,6 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
                 && lex.lookup(&d.correction).is_some()
                 && lex.is_correction_target(&d.correction))
     }) {
-        return Some((diag, DiagnosticPass::Word));
-    }
-
-    if let Some(diag) = check_inflected_competing_spelling(word, lex) {
         return Some((diag, DiagnosticPass::Word));
     }
 
@@ -238,7 +238,8 @@ fn is_inflectional_suffix_stack(analysis: &AffixAnalysis) -> bool {
 }
 
 /// An ending does not settle which word was meant: पछीको can be पछिको or
-/// पक्षीको. Keep the stem's suggestion ahead of the whole-word vowel rules.
+/// पक्षीको. Keep the stem's suggestion ahead of generalized whole-word rewrites,
+/// which would turn पक्षिमा into पच्छिमा. The correction table still wins.
 fn check_inflected_competing_spelling(
     word: &str,
     lex: &varnavinyas_kosha::Kosha,
@@ -246,14 +247,40 @@ fn check_inflected_competing_spelling(
     if lex.contains(word) || !word.contains(['श', 'ष', 'छ']) {
         return None;
     }
-    detachment_candidates(word, lex)
+    let mut diag = detachment_candidates(word, lex)
         .into_iter()
-        .filter(|(stem, _)| rule_competing_spelling(stem).is_some())
         .find_map(|(stem, detached)| {
+            // Heuristic evidence marks the competing-spelling rule as the winner.
             let diag = check_word_rules(&stem)
-                .filter(|diag| matches!(diag.kind, DiagnosticKind::Ambiguous))?;
+                .filter(|diag| diag.evidence == DiagnosticEvidence::Heuristic)?;
             Some(reattach_detached_diagnostic(diag, word, &detached))
-        })
+        })?;
+
+    let Some(whole) = check_word_rules(word) else {
+        return Some(diag);
+    };
+    let is_consonant_rewrite = matches!(
+        whole.category,
+        DiagnosticCategory::ShaShaS | DiagnosticCategory::KshaChhya
+    );
+    if whole.evidence == DiagnosticEvidence::Exact
+        || (!is_consonant_rewrite && lex.lookup(&whole.correction).is_some())
+    {
+        return None;
+    }
+    // शनकी may still be सनकी, so keep the whole-word reading as an alternate.
+    if is_consonant_rewrite
+        && diag.correction != whole.correction
+        && !diag
+            .alternate_reasons
+            .iter()
+            .any(|reason| reason.correction.as_ref() == Some(&whole.correction))
+    {
+        diag.alternate_reasons.push(
+            DiagnosticReason::new(whole.rule, whole.explanation).with_correction(whole.correction),
+        );
+    }
+    Some(diag)
 }
 
 fn exact_sorted_analyses(word: &str) -> Vec<AffixAnalysis> {

@@ -1,6 +1,8 @@
 //! Issue #12: a consonant rule must not turn a misspelling into a different word.
 
-use varnavinyas_parikshak::{Diagnostic, check_text, check_word};
+use varnavinyas_parikshak::{
+    CheckOptions, Diagnostic, OrthographyMode, check_text, check_text_with_options, check_word,
+};
 use varnavinyas_prakriya::DiagnosticKind;
 
 fn diagnose(word: &str) -> Diagnostic {
@@ -49,6 +51,75 @@ fn endings_stay_on_both_readings() {
     ] {
         assert_competing(word, suggestion, alternate);
     }
+}
+
+/// Mirrors the web editor's Fix All: high-confidence errors only.
+fn fix_all(text: &str, options: CheckOptions) -> String {
+    let mut errors = check_text_with_options(text, options);
+    errors.retain(|d| d.kind == DiagnosticKind::Error && d.confidence >= 0.8);
+    errors.sort_by_key(|d| std::cmp::Reverse(d.span.0));
+    let mut result = text.to_string();
+    for d in errors {
+        result.replace_range(d.span.0..d.span.1, &d.correction);
+    }
+    result
+}
+
+#[test]
+fn whole_word_rewrites_do_not_override_an_inflected_reading() {
+    // पच्छिमा, छत्रिका and सनकी are dictionary words, so the consonant rules
+    // reach them from the joined form.
+    for (word, suggestion, alternates) in [
+        ("पक्षिमा", "पक्षीमा", &["पछिमा", "पच्छिमा"][..]),
+        ("क्षत्रिका", "क्षत्रीका", &["छत्रिका"]),
+        ("शनकी", "शणकी", &["सनकी"]),
+    ] {
+        for alternate in alternates {
+            assert_competing(word, suggestion, alternate);
+        }
+    }
+    // The correction table still settles its own entries.
+    assert_eq!(diagnose("शहिदको").correction, "सहिदको");
+}
+
+#[test]
+fn fix_all_leaves_joined_and_separated_endings_alone() {
+    for text in [
+        "पक्षिमा रोग देखियो।",
+        "पक्षि मा रोग देखियो।",
+        "क्षत्रिका कुरा सुन।",
+        "क्षत्रि का कुरा सुन।",
+        "शनकी डोरी बलियो छ।",
+        "शन की डोरी बलियो छ।",
+    ] {
+        for grammar in [false, true] {
+            for orthography_mode in [
+                OrthographyMode::AcademyStrict,
+                OrthographyMode::CommonEditorial,
+            ] {
+                let options = CheckOptions {
+                    grammar,
+                    orthography_mode,
+                    ..CheckOptions::default()
+                };
+                let fixed = fix_all(text, options);
+                assert_eq!(fixed, text);
+                assert_eq!(fix_all(&fixed, options), fixed);
+            }
+        }
+    }
+}
+
+#[test]
+fn reviewed_iksha_pair_does_not_extend_to_other_words() {
+    for word in ["इक्षा", "इक्षाको", "इक्षाले"] {
+        let diagnostic = diagnose(word);
+        assert_eq!(diagnostic.kind, DiagnosticKind::Error, "{word}");
+        assert_eq!(diagnostic.correction, word.replace("क्ष", "च्छ"));
+    }
+    // ईक्षित and इच्छित are both dictionary words.
+    assert_competing("इक्षित", "ईक्षित", "इच्छित");
+    assert_competing("इक्षितको", "ईक्षितको", "इच्छितको");
 }
 
 #[test]
