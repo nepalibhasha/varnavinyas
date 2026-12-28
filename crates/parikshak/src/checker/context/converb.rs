@@ -5,6 +5,7 @@ use varnavinyas_kosha::{kosha, part_of_speech};
 
 use super::{
     ContextCandidate, ContextRoleHint, DiagnosticCategory, DiagnosticKind, Rule, SentenceSpan,
+    horizontal_gap,
 };
 use crate::{DiagnosticEvidence, tokenizer::AnalyzedToken};
 
@@ -108,9 +109,7 @@ fn parse_phrases(field: &str) -> Vec<Vec<&str>> {
         .collect()
 }
 
-/// Match contiguous tokens only. Every intervening source character must be
-/// horizontal whitespace: clauses, quotations, sense numbers and line breaks
-/// must never supply evidence for a neighboring construction.
+/// Match contiguous tokens only.
 fn phrase_matches(text: &str, tokens: &[AnalyzedToken], start: usize, words: &[&str]) -> bool {
     let Some(slice) = tokens.get(start..start + words.len()) else {
         return false;
@@ -122,18 +121,6 @@ fn phrase_matches(text: &str, tokens: &[AnalyzedToken], start: usize, words: &[&
         && slice
             .windows(2)
             .all(|pair| horizontal_gap(text, &pair[0], &pair[1]))
-}
-
-fn horizontal_gap(text: &str, left: &AnalyzedToken, right: &AnalyzedToken) -> bool {
-    let gap = &text[left.end..right.start];
-    !gap.is_empty()
-        && gap.chars().all(|ch| {
-            matches!(
-                ch,
-                ' ' | '\t' | '\u{a0}' | '\u{1680}' | '\u{2000}'
-                    ..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
-            )
-        })
 }
 
 /// A reviewed object noun may carry plural and/or accusative/dative लाई.
