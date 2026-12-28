@@ -1,5 +1,8 @@
 use thiserror::Error;
 
+#[cfg(feature = "sentence-evidence")]
+pub mod sentence;
+
 #[cfg(feature = "verb-evidence")]
 pub mod verb_evidence;
 
@@ -76,7 +79,7 @@ pub enum Tense {
 }
 
 /// Grammatical features of a word.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Features {
     pub gender: Option<Gender>,
     pub number: Option<Number>,
@@ -167,7 +170,7 @@ pub fn transform_negative(word: &str) -> Option<String> {
     None
 }
 
-#[cfg(feature = "vyakaran-mvp")]
+#[cfg(any(feature = "vyakaran-mvp", feature = "sentence-evidence"))]
 const CASE_SUFFIXES: &[(&str, Case)] = &[
     ("द्वारा", Case::Instrumental),
     ("देखि", Case::Ablative),
@@ -182,7 +185,7 @@ const CASE_SUFFIXES: &[(&str, Case)] = &[
     ("मा", Case::Locative),
 ];
 
-#[cfg(feature = "vyakaran-mvp")]
+#[cfg(any(feature = "vyakaran-mvp", feature = "sentence-evidence"))]
 const PLURAL_SUFFIXES: &[&str] = &["हरू", "हरु"];
 
 #[cfg(feature = "vyakaran-mvp")]
@@ -234,56 +237,40 @@ const PAST_POSITIVE_ENDINGS: &[(&str, Person)] = &[
     ("यो", Person::Third),
 ];
 
+/// Strip at most one case marker and one plural. Leave absent features open.
+#[cfg(any(feature = "vyakaran-mvp", feature = "sentence-evidence"))]
+fn split_nominal_endings(word: &str) -> Option<(&str, bool, Option<Case>)> {
+    let (base, case) = CASE_SUFFIXES
+        .iter()
+        .find_map(|&(suffix, case)| {
+            word.strip_suffix(suffix)
+                .filter(|stem| !stem.is_empty())
+                .map(|stem| (stem, Some(case)))
+        })
+        .unwrap_or((word, None));
+    let stem = PLURAL_SUFFIXES
+        .iter()
+        .find_map(|&plural| base.strip_suffix(plural).filter(|stem| !stem.is_empty()))
+        .unwrap_or(base);
+    (stem != word).then_some((stem, stem != base, case))
+}
+
 #[cfg(feature = "vyakaran-mvp")]
 fn analyze_nominal(word: &str) -> Option<MorphAnalysis> {
-    let mut stem = word;
-    let mut suffix_parts: Vec<&str> = Vec::new();
-    let mut features = Features {
-        number: Some(Number::Singular),
-        case: Some(Case::Nominative),
+    let (stem, plural, case) = split_nominal_endings(word)?;
+    let features = Features {
+        number: Some(if plural {
+            Number::Plural
+        } else {
+            Number::Singular
+        }),
+        case: Some(case.unwrap_or(Case::Nominative)),
         ..Default::default()
     };
-
-    // Right-to-left: case marker first.
-    for &(sfx, case) in CASE_SUFFIXES {
-        if let Some(rest) = stem.strip_suffix(sfx) {
-            if !rest.is_empty() {
-                stem = rest;
-                suffix_parts.push(sfx);
-                features.case = Some(case);
-            }
-            break;
-        }
-    }
-
-    // Then plural marker on the remaining stem.
-    for &pl in PLURAL_SUFFIXES {
-        if let Some(rest) = stem.strip_suffix(pl) {
-            if !rest.is_empty() {
-                stem = rest;
-                suffix_parts.push(pl);
-                features.number = Some(Number::Plural);
-            }
-            break;
-        }
-    }
-
-    if stem == word {
-        return None;
-    }
-
-    let lemma = nominal_lemma_from_stem(stem, features.case);
-    suffix_parts.reverse();
-    let suffix = if suffix_parts.is_empty() {
-        None
-    } else {
-        Some(suffix_parts.concat())
-    };
-
     Some(MorphAnalysis {
-        lemma,
+        lemma: nominal_lemma_from_stem(stem, features.case),
         prefix: None,
-        suffix,
+        suffix: Some(word[stem.len()..].to_string()),
         features,
     })
 }
