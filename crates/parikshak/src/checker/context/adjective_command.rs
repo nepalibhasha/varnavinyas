@@ -5,32 +5,16 @@
 //! final ऊ long, so a written टिकाऊ is either a correct command or a misspelled
 //! adjective. Only bounded frames decide; every other sentence keeps the
 //! word-level suggestion, which Fix All skips.
+use varnavinyas_vyakaran::{
+    sentence::{SentenceReadings, WordClass},
+    verb_evidence::VerbForm,
+};
+
 use super::{DiagnosticCategory, DiagnosticKind, Rule, SentenceSpan, horizontal_gap};
 use crate::{Diagnostic, DiagnosticEvidence, tokenizer::AnalyzedToken};
 
 pub(super) const COMMAND: &str = "टिकाऊ";
 pub(super) const ADJECTIVE: &str = "टिकाउ";
-
-/// Forms that link a subject to an adjective and cannot follow a command
-/// inside its own clause.
-const COPULAS: &[&str] = &[
-    "छ",
-    "छन्",
-    "छैन",
-    "छैनन्",
-    "थियो",
-    "थिए",
-    "थिएन",
-    "थिएनन्",
-    "हुन्छ",
-    "हुन्छन्",
-    "हुँदैन",
-    "हुँदैनन्",
-    "हो",
-    "होइन",
-    "हुन्",
-    "होइनन्",
-];
 
 /// A word here introduces a name, which keeps the writer's spelling.
 const NAME_CUES: &[&str] = &["नाम", "नामक", "श्री", "श्रीमती", "सुश्री"];
@@ -57,36 +41,41 @@ pub(super) enum Reading {
     Command,
 }
 
-/// The reading that the clause around token `idx` supports, if any.
+/// The reading that the clause around token `idx` supports, if any. `readings`
+/// covers exactly the tokens of `sentence`.
 pub(super) fn reading(
     text: &str,
     tokens: &[AnalyzedToken],
     sentence: SentenceSpan,
+    readings: &SentenceReadings<'_>,
     idx: usize,
 ) -> Option<Reading> {
+    let word = |token: usize| &readings.tokens[token - sentence.start_token];
     // Both frames need a word directly before टिकाऊ. A quotation mark, comma
     // or line break in between means the evidence is not from this clause.
     let previous = previous_in_clause(text, tokens, sentence, idx)?;
-    let previous_surface = tokens[previous].surface();
-    if NAME_CUES.contains(&previous_surface.as_ref()) {
+    if NAME_CUES.contains(&tokens[previous].surface().as_ref()) {
         return None;
     }
 
-    // [subject] टिकाऊ छ।
+    let object = word(previous).may_be_object();
+
+    // [subject] टिकाऊ छ। A copula cannot follow a command in its own clause.
     let copula = idx + 1;
     if copula < sentence.end_token
         && horizontal_gap(text, &tokens[idx], &tokens[copula])
-        && COPULAS.contains(&tokens[copula].surface().as_ref())
+        && word(copula).may_be(WordClass::Copula)
         && clause_end(text, tokens, copula).is_some()
-        && !is_object(&previous_surface)
+        && !object
     {
         return Some(Reading::Adjective);
     }
 
     // [object]लाई टिकाऊ।  /  पाँच वर्ष टिकाऊ।  /  [object]लाई पाँच वर्ष टिकाऊ।
     // A question is not a command.
-    if clause_end(text, tokens, idx).is_some_and(|mark| mark != Some('?'))
-        && (is_object(&previous_surface) || is_duration(text, tokens, sentence, previous))
+    if word(idx).may_be_verb_form(VerbForm::Imperative)
+        && clause_end(text, tokens, idx).is_some_and(|mark| mark != Some('?'))
+        && (object || is_duration(text, tokens, sentence, previous))
     {
         return Some(Reading::Command);
     }
@@ -102,12 +91,6 @@ fn previous_in_clause(
     let previous = idx.checked_sub(1)?;
     (previous >= sentence.start_token && horizontal_gap(text, &tokens[previous], &tokens[idx]))
         .then_some(previous)
-}
-
-fn is_object(surface: &str) -> bool {
-    surface
-        .strip_suffix("लाई")
-        .is_some_and(|stem| !stem.is_empty())
 }
 
 fn is_duration(text: &str, tokens: &[AnalyzedToken], sentence: SentenceSpan, unit: usize) -> bool {

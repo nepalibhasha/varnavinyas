@@ -76,6 +76,8 @@ fn an_object_or_duration_supports_the_command() {
         "यो सरकार पाँच वर्ष टिकाऊ।",
         "यो सरकार ५ वर्ष टिकाऊ।",
         "तिमी यसलाई टिकाऊ।",
+        // Names are often missing from the dictionary.
+        "तिमी दीपेशलाई टिकाऊ।",
         "यस सम्बन्धलाई धेरै वर्ष टिकाऊ!",
         "तिमी यसलाई टिकाऊ, म सघाउँछु।",
     ] {
@@ -100,6 +102,8 @@ fn unresolved_sentences_keep_one_non_blocking_suggestion() {
         // छ can also be the numeral six.
         "यो जुत्ता टिकाऊ छ महिना।",
         "यसलाई टिकाऊ छ।",
+        // सलाई ("matches") only looks like an object with लाई.
+        "यो सलाई टिकाऊ।",
         // Evidence from another sentence, clause, line or quotation.
         "यो जुत्ता टिकाऊ। छ।",
         "यो जुत्ता टिकाऊ, छ।",

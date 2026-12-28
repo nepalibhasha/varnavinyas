@@ -15,6 +15,8 @@ pub enum VerbForm {
     Participle,
     Infinitive,
     Converb,
+    /// PS (म): a command keeps its final ऊ long (खाऊ, देखाऊ).
+    Imperative,
 }
 
 struct Ending<'a> {
@@ -81,6 +83,40 @@ pub fn form_for_infinitive(surface: &str, infinitive: &str) -> Option<VerbForm> 
             .map(|ending| ending.form)
     };
     positive(surface).or_else(|| surface.strip_prefix('न').and_then(positive))
+}
+
+/// Every dictionary verb that `surface` may be a reviewed form of, with one
+/// optional negative न prefix. Covers the regular आउनु endings, commands in -ऊ
+/// and infinitives.
+pub(crate) fn readings(surface: &str) -> Vec<(String, VerbForm)> {
+    let is_verb = |infinitive: &str| {
+        kosha().is_correction_target(infinitive)
+            && kosha()
+                .lookup(infinitive)
+                .is_some_and(|entry| part_of_speech::is_verb(entry.pos))
+    };
+    let mut out: Vec<(String, VerbForm)> = Vec::new();
+    for word in [Some(surface), surface.strip_prefix('न')]
+        .into_iter()
+        .flatten()
+    {
+        let regular = ENDINGS.iter().filter_map(|ending| {
+            let stem = word.strip_suffix(ending.suffix)?;
+            Some((format!("{stem}ाउनु"), ending.form))
+        });
+        let command = word.strip_suffix('ऊ').into_iter().flat_map(|stem| {
+            ["उनु", "नु"].map(|ending| (format!("{stem}{ending}"), VerbForm::Imperative))
+        });
+        let infinitive = word
+            .ends_with("नु")
+            .then(|| (word.to_owned(), VerbForm::Infinitive));
+        for (lemma, form) in regular.chain(command).chain(infinitive) {
+            if is_verb(&lemma) && !out.iter().any(|(l, f)| *l == lemma && *f == form) {
+                out.push((lemma, form));
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]

@@ -33,6 +33,30 @@ The crate defines:
   This is evidence for a possible reading, not a unique sentence role,
   gender/agreement decision or spelling correction.
 
+- `sentence::SentenceReadings` -> possible readings for each word of one
+  sentence, behind the same `verb-evidence` feature. See below.
+
+### Sentence readings
+
+`SentenceReadings::new` takes tokens that borrow the source text and carry byte
+spans. The caller tokenizes the text and limits the tokens to one sentence. Each
+word keeps every supported `Reading`: a word class, lemma, verb form, case and
+number.
+
+- Competing readings are all kept. `मलाई` is the noun "cream" and the pronoun
+  `म` with `लाई`.
+- A word without evidence has no readings. `is_unknown()` reports this.
+- `Support::EndingOnly` marks a stem that is not in the dictionary, such as the
+  name in `दीपेशलाई`.
+- The case table labels `लाई` as `Dative`, although it also marks direct
+  objects. `may_be_object()` covers both uses.
+
+The module does not choose a reading, find phrases or clauses, or suggest
+spellings. `parikshak` combines the readings with its own reviewed frames; the
+first use is the `टिकाउ`/`टिकाऊ` check. Only the reviewed regular `आउनु` endings,
+commands in `-ऊ` and infinitives give verb readings, so many finite verbs are
+still unknown.
+
 ## Example
 
 ```rust

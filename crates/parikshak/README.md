@@ -162,7 +162,8 @@ when the same clause supports one reading:
 
 Evidence never crosses punctuation, quotation marks, line breaks or sentences.
 A word such as `नाम` or `श्री` directly before `टिकाऊ` marks a possible name and
-leaves the suggestion alone. The decision runs in both orthography modes and
+leaves the suggestion alone. Copula, command and object evidence comes from
+`vyakaran::sentence`; this module owns the frames. The decision runs in both orthography modes and
 does not need `grammar-pass` or the runtime grammar flag.
 
 Still unresolved:

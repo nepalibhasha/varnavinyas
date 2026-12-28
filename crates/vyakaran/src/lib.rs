@@ -1,6 +1,8 @@
 use thiserror::Error;
 
 #[cfg(feature = "verb-evidence")]
+pub mod sentence;
+#[cfg(feature = "verb-evidence")]
 pub mod verb_evidence;
 
 /// Error type for vyakaran operations.
@@ -76,7 +78,7 @@ pub enum Tense {
 }
 
 /// Grammatical features of a word.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Features {
     pub gender: Option<Gender>,
     pub number: Option<Number>,
@@ -167,7 +169,7 @@ pub fn transform_negative(word: &str) -> Option<String> {
     None
 }
 
-#[cfg(feature = "vyakaran-mvp")]
+#[cfg(feature = "verb-evidence")]
 const CASE_SUFFIXES: &[(&str, Case)] = &[
     ("देखि", Case::Ablative),
     ("बाट", Case::Ablative),
@@ -181,7 +183,7 @@ const CASE_SUFFIXES: &[(&str, Case)] = &[
     ("मा", Case::Locative),
 ];
 
-#[cfg(feature = "vyakaran-mvp")]
+#[cfg(feature = "verb-evidence")]
 const PLURAL_SUFFIXES: &[&str] = &["हरू", "हरु"];
 
 #[cfg(feature = "vyakaran-mvp")]

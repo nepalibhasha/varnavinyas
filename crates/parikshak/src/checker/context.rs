@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
+use varnavinyas_vyakaran::sentence::{SentenceReadings, SentenceToken};
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory};
 use crate::tokenizer::AnalyzedToken;
@@ -105,16 +106,25 @@ pub(crate) fn resolve_competing_readings(
 ) {
     use adjective_command::{ADJECTIVE, COMMAND, Reading, adjective_diagnostic, reading};
 
-    if !tokens.iter().any(|token| token.surface() == COMMAND) {
+    let is_command = |token: &AnalyzedToken| token.surface() == COMMAND;
+    if !tokens.iter().any(is_command) {
         return;
     }
     for sentence in sentence_spans(text, tokens) {
+        let sentence_tokens = &tokens[sentence.start_token..sentence.end_token];
+        if !sentence_tokens.iter().any(is_command) {
+            continue;
+        }
+        let readings = SentenceReadings::new(sentence_tokens.iter().map(|token| SentenceToken {
+            text: token.source_text(text),
+            span: token.span(),
+        }));
         for idx in sentence.start_token..sentence.end_token {
-            if tokens[idx].surface() != COMMAND {
+            if !is_command(&tokens[idx]) {
                 continue;
             }
             let span = tokens[idx].span();
-            let replacement = match reading(text, tokens, sentence, idx) {
+            let replacement = match reading(text, tokens, sentence, &readings, idx) {
                 Some(Reading::Adjective) => Some(adjective_diagnostic(text, span)),
                 Some(Reading::Command) => None,
                 None => continue,
