@@ -67,7 +67,7 @@ Use `rg` for search, e.g. `rg "check_word" crates/parikshak`.
 - Lexicon membership is not automatically a safe correction target. Use `kosha().is_correction_target(word)` for suggested outputs when false positives can arise from merely attested forms.
 - Follow `docs/RULE_SOURCE_POLICY.md` (`docs/PS-Saisanik-Vyakaran-Varnavinyas-Page-327-349.md` overrides `docs/Notices-pages-77-99.md` when they conflict). Keep non-Academy typographic or stylistic preferences out of default `Error` corrections and `check_word()`.
 - Use `varnavinyas_kosha::part_of_speech` predicates (`is_noun`, `is_adjective`, `is_pronoun`, etc.) instead of raw `entry.pos.starts_with(...)` string checks.
-- Use `varnavinyas_akshar::orthographic_lookup_form()` when comparing Devanagari words that may contain `ZWNJ`/`ZWJ`, preserving the writer's joiners in source spans and corrections.
+- Use `varnavinyas_akshar::orthographic_lookup_form()` when comparing Devanagari words that may contain `ZWNJ`/`ZWJ`, preserving the writer's joiners in source spans and corrections. When a correction comes from the lookup form, pass it through `restore_shaping_controls()`.
 - Keep `kosha` initialization lean and zero-copy for WASM/browser and mobile targets; weigh cold-start heap memory before adding eager indexes.
 - For `parikshak` overlap behavior, keep `crates/parikshak/ARBITRATION.md` aligned with code. Current precedence is `kind > specificity > pass > confidence`; broader padayog rewrites suppress nested diagnostics only when their replacement already includes the nested correction.
 
