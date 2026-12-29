@@ -341,10 +341,7 @@ fn c4_multi_paragraph() {
 #[test]
 fn c5_performance() {
     let word = "नेपाल";
-    let text = std::iter::repeat(word)
-        .take(100)
-        .collect::<Vec<_>>()
-        .join(" ");
+    let text = std::iter::repeat_n(word, 100).collect::<Vec<_>>().join(" ");
     let start = std::time::Instant::now();
     let _ = check_text(&text);
     let elapsed = start.elapsed();

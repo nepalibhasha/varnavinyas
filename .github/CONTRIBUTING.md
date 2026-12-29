@@ -20,9 +20,8 @@ Good linguistic reports are as valuable as code contributions.
 Use GitHub Issues for discussion first when possible, then open a PR.
 
 ## Development setup
-Prerequisites:
-- Rust 1.85.0+
-- Cargo
+Install [rustup](https://rustup.rs/). The repository pins Rust 1.101.0 with Cargo, rustfmt, and Clippy.
+Keep changes compatible with the minimum supported Rust version (MSRV), 1.85.0.
 
 Setup and validate locally:
 ```bash

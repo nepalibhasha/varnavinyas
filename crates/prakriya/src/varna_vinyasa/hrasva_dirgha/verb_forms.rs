@@ -244,10 +244,9 @@ pub fn rule_final_i_verb_dirgha(input: &str) -> Option<Prakriya> {
     }
     let output = if let Some(stem) = input.strip_suffix('ि') {
         format!("{stem}ी")
-    } else if let Some(stem) = input.strip_suffix('इ') {
-        format!("{stem}ई")
     } else {
-        return None;
+        let stem = input.strip_suffix('इ')?;
+        format!("{stem}ई")
     };
     if !lex.is_correction_target(&output) || !is_supported_i_verb_form(&output) {
         return None;

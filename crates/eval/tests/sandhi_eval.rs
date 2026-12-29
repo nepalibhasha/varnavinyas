@@ -234,7 +234,7 @@ fn headword_sandhi_census() {
         *pos_counts.entry(pos).or_default() += 1;
     }
     let mut pos_sorted: Vec<_> = pos_counts.into_iter().collect();
-    pos_sorted.sort_by(|a, b| b.1.cmp(&a.1));
+    pos_sorted.sort_by_key(|row| std::cmp::Reverse(row.1));
     for (pos, count) in &pos_sorted {
         println!("  {:<20} {}", pos, count);
     }

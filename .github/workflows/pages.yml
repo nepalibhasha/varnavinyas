@@ -20,26 +20,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.101.0"
           targets: wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
 
       - name: Install wasm-pack
         run: cargo install wasm-pack
-        env:
-          RUSTUP_TOOLCHAIN: stable
 
       - name: Install wasm-bindgen-cli
         run: cargo install wasm-bindgen-cli --version 0.2.108
-        env:
-          RUSTUP_TOOLCHAIN: stable
 
       - name: Build web artifacts
         run: bash web/build.sh
-        env:
-          RUSTUP_TOOLCHAIN: stable
 
       - uses: actions/configure-pages@v5
 
