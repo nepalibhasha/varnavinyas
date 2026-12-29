@@ -186,6 +186,19 @@ fn particles_after_a_command_are_never_respelled() {
 }
 
 #[test]
+fn long_particle_runs_are_checked_without_backtracking() {
+    // Just under the 128-character limit, with and without a known command.
+    for stem in ["पठाऊ", "घाऊ"] {
+        for particle in ["नै", "पो"] {
+            let word = format!("{stem}{}", particle.repeat(60));
+            assert!(word.chars().count() <= 128);
+            let _ = check_word(&word);
+            let _ = check_text(&word);
+        }
+    }
+}
+
+#[test]
 fn fix_all_preserves_commands_and_settles_in_one_pass() {
     assert_eq!(fix_all("खाऊत"), ("खाऊ त".to_string(), 1));
     for text in [

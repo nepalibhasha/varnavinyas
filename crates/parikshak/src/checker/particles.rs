@@ -43,22 +43,41 @@ const SENTENCE_BOUND_NIPAT_SPLIT_TOKENS: &[&str] =
 /// (पठाऊपनि → पठाऊ). Particles do not change how a command is spelled; whether
 /// they should be written apart is a separate पदवियोग question.
 pub(super) fn command_before_particles(word: &str) -> Option<&str> {
-    if !word.contains('ऊ') {
-        return None;
+    // A command ends in ऊ and no particle contains it, so the last ऊ is the
+    // only place where the command can end.
+    let (before, _) = word.rsplit_once('ऊ')?;
+    let (command, tail) = word.split_at(before.len() + 'ऊ'.len_utf8());
+    (!tail.is_empty()
+        && varnavinyas_prakriya::is_supported_uu_command(command)
+        && is_particle_sequence(tail))
+    .then_some(command)
+}
+
+/// Visit each offset at most once. The two inventories overlap, so trying every
+/// split recursively takes exponential time on repeated particles.
+fn is_particle_sequence(tail: &str) -> bool {
+    let mut reachable = vec![false; tail.len() + 1];
+    reachable[0] = true;
+    for start in 0..tail.len() {
+        if !reachable[start] {
+            continue;
+        }
+        for particle in command_particles() {
+            if tail[start..].starts_with(particle) {
+                reachable[start + particle.len()] = true;
+            }
+        }
     }
+    reachable[tail.len()]
+}
+
+fn command_particles() -> impl Iterator<Item = &'static str> {
     varnavinyas_shabda::tables::PARTICLES
         .iter()
         .chain(WORD_BOUND_NIPAT_SPLIT_TOKENS)
+        .copied()
         // Emphatic कै is a genitive, so it follows nouns and not commands.
-        .filter(|particle| **particle != "कै")
-        .filter_map(|particle| word.strip_suffix(particle))
-        .find_map(|rest| {
-            if varnavinyas_prakriya::is_supported_uu_command(rest) {
-                Some(rest)
-            } else {
-                command_before_particles(rest)
-            }
-        })
+        .filter(|particle| *particle != "कै")
 }
 
 fn suffix_left_candidates<'a>(token: &'a str, suffix: &str) -> Vec<&'a str> {
@@ -397,6 +416,44 @@ mod tests {
             kind,
             confidence: 1.0,
             alternate_reasons: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn command_particles_never_contain_the_command_vowel() {
+        // command_before_particles() relies on this to find the command's end.
+        assert!(command_particles().all(|particle| !particle.contains('ऊ')));
+    }
+
+    #[test]
+    fn command_is_found_only_before_whole_particles() {
+        for (word, command) in [
+            ("पठाऊपनि", Some("पठाऊ")),
+            ("पठाऊपनित", Some("पठाऊ")),
+            ("पराऊनैपो", Some("पराऊ")),
+            ("पठाऊ", None),
+            ("पठाऊकै", None),
+            ("पठाऊपनिक", None),
+            ("घाऊपनि", None),
+            ("पनि", None),
+            ("", None),
+        ] {
+            assert_eq!(command_before_particles(word), command, "{word}");
+        }
+    }
+
+    #[test]
+    fn repeated_particles_do_not_backtrack() {
+        // नै and पो are in both inventories. Trying every split would take
+        // about 2^60 steps here, so this test would never finish.
+        for particle in ["नै", "पो"] {
+            let tail = particle.repeat(60);
+            assert_eq!(
+                command_before_particles(&format!("पठाऊ{tail}")),
+                Some("पठाऊ")
+            );
+            assert_eq!(command_before_particles(&format!("घाऊ{tail}")), None);
+            assert_eq!(command_before_particles(&format!("पठाऊ{tail}क")), None);
         }
     }
 
