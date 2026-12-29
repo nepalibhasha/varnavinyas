@@ -11,7 +11,8 @@ mod u;
 mod uu;
 mod verb_forms;
 pub use verb_forms::{
-    SPEC_FINAL_I_VERB_DIRGHA, SPEC_VERB_HRASVA, rule_final_i_verb_dirgha, rule_verb_hrasva,
+    SPEC_FINAL_I_VERB_DIRGHA, SPEC_VERB_HRASVA, is_supported_uu_command, rule_final_i_verb_dirgha,
+    rule_verb_hrasva,
 };
 
 // Academy source:
@@ -41,7 +42,8 @@ pub use aa::{
     rule_medial_suffix_hrasva, rule_medial_underived_name_hrasva, rule_ps_iya_hrasva_exceptions,
 };
 pub use i::{
-    SPEC_FINAL_HRASVA_ENDINGS, SPEC_KINSHIP, rule_final_hrasva_endings, rule_kinship_tadbhav,
+    SPEC_FINAL_HRASVA_ENDINGS, SPEC_FINAL_U_COMMAND, SPEC_KINSHIP, final_u_nominal_reading,
+    rule_final_hrasva_endings, rule_final_u_command, rule_kinship_tadbhav,
 };
 pub use ps_abbreviations::{
     DOTTED_EXPLANATION as PS_ABBREVIATION_DOTTED_EXPLANATION,

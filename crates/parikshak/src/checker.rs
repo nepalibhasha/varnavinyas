@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::DiagnosticKind;
 use varnavinyas_prakriya::Rule;
+use varnavinyas_shabda::tables::{CASE_MARKERS, PLURAL_MARKERS};
 use varnavinyas_shabda::{
     AffixAnalysis, AffixKind, StemSupport, analyze_affixes, has_supported_analysis,
 };
@@ -37,10 +38,11 @@ use grammar::add_grammar_diagnostics;
 use halanta_joiner::add_halanta_joiner_suggestions;
 use orthography_variants::ACCEPTED_ORTHOGRAPHIC_VARIANTS;
 use padayog::{add_generalized_padayog_padabiyog_diagnostics, add_padayog_padabiyog_diagnostics};
+use particles::command_before_particles;
 use punctuation::punctuation_diagnostics;
 use style_variants::add_style_variant_diagnostics;
 use tiryak::{add_tiryak_diagnostics, check_word_tiryak};
-use word_level::{check_word_impl, check_word_rules};
+use word_level::{check_nominal_u_stem, check_word_impl, check_word_rules};
 
 /// Runtime options for `check_text_with_options`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -157,6 +159,19 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         return Some((diag, DiagnosticPass::Word));
     }
 
+    // Settle the word on the command's own spelling. Otherwise a whole-word
+    // rule below could rewrite the particle instead (पठाऊपनि -> पठाऊपनी).
+    if let Some(command) = command_before_particles(word) {
+        return check_word_rules(command).map(|diag| {
+            let diag = reattach_detached_diagnostic(diag, word, &word[command.len()..]);
+            (diag, DiagnosticPass::Word)
+        });
+    }
+
+    if let Some(diag) = check_inflected_nominal_u(word, lex) {
+        return Some((diag, DiagnosticPass::Word));
+    }
+
     match resolve_inflected_word(word, lex) {
         InflectedResolution::Diagnostic(diag) => return Some((diag, DiagnosticPass::Word)),
         InflectedResolution::CleanHeadwordInflection => return None,
@@ -180,7 +195,9 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         if should_prefer_whole_word_over_short_nipat_split(&stem, &detached, lex) {
             return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
         }
-        if let Some(diag) = check_word_impl(&stem) {
+        if let Some(diag) =
+            check_word_impl(&stem).filter(|diag| !inflects_a_command(diag, &detached))
+        {
             return Some((
                 reattach_detached_diagnostic(diag, word, &detached),
                 DiagnosticPass::Word,
@@ -193,7 +210,8 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         if should_prefer_whole_word_over_short_nipat_split(&stem, &detached, lex) {
             return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
         }
-        let Some(diag) = check_word_impl(&stem) else {
+        let Some(diag) = check_word_impl(&stem).filter(|diag| !inflects_a_command(diag, &detached))
+        else {
             continue;
         };
         let candidate = format!("{}{}", diag.correction, detached);
@@ -234,6 +252,35 @@ fn is_inflectional_suffix_stack(analysis: &AffixAnalysis) -> bool {
                     | AffixKind::Postposition
                     | AffixKind::ComparisonMarker
             )
+        })
+}
+
+fn starts_with_nominal_ending(detached: &str) -> bool {
+    CASE_MARKERS
+        .iter()
+        .chain(PLURAL_MARKERS)
+        .any(|ending| detached.starts_with(ending))
+}
+
+/// Whether a stem correction would attach हरू or a case ending to a command,
+/// as in गाउको -> गाऊको.
+fn inflects_a_command(stem: &Diagnostic, detached: &str) -> bool {
+    starts_with_nominal_ending(detached)
+        && varnavinyas_prakriya::is_supported_uu_command(&stem.correction)
+}
+
+/// Commands never take हरू or a case ending, so घेराऊको can only be the noun
+/// घेराउ even though bare घेराऊ is ambiguous.
+fn check_inflected_nominal_u(word: &str, lex: &varnavinyas_kosha::Kosha) -> Option<Diagnostic> {
+    if !word.contains('ऊ') {
+        return None;
+    }
+    detachment_candidates(word, lex)
+        .into_iter()
+        .filter(|(_, detached)| starts_with_nominal_ending(detached))
+        .find_map(|(stem, detached)| {
+            let diag = check_nominal_u_stem(&stem)?;
+            Some(reattach_detached_diagnostic(diag, word, &detached))
         })
 }
 

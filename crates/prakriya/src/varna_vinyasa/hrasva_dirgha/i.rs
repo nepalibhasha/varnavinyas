@@ -1,4 +1,5 @@
 use super::helpers::{exact_headword_supported, final_classes, hrasva_helpers};
+use super::verb_forms::is_supported_uu_command;
 use crate::model::prakriya::Prakriya;
 use crate::model::rule::Rule;
 use crate::model::rule_spec::{DiagnosticKind, RuleCategory, RuleSpec};
@@ -18,6 +19,7 @@ use varnavinyas_shabda::{Origin, classify};
 // - 8  implemented in `verb_forms::rule_verb_hrasva` for -नू+aux and -छू finite forms;
 //      context-dependent bare नू imperatives remain intentionally preserved
 // - 9  implemented/shared in `rule_final_hrasva_endings`
+// PS (म) commands (खाऊ, देखाऊ) are excluded from 2 and 3; see `rule_final_u_command`.
 // -----------------------------------------------------------------------------
 pub const SPEC_KINSHIP: RuleSpec = RuleSpec {
     id: "hd-kinship",
@@ -35,6 +37,15 @@ pub const SPEC_FINAL_HRASVA_ENDINGS: RuleSpec = RuleSpec {
     priority: 245,
     citation: Rule::VarnaVinyasNiyam("3(क)(इ)"),
     examples: &[("आलू", "आलु"), ("गराई", "गराइ"), ("अगाडी", "अगाडि")],
+};
+
+pub const SPEC_FINAL_U_COMMAND: RuleSpec = RuleSpec {
+    id: "hd-final-u-command",
+    category: RuleCategory::HrasvaDirgha,
+    kind: DiagnosticKind::Ambiguous,
+    priority: 244,
+    citation: Rule::VarnaVinyasNiyam("3(क)(इ)/3(क)(ऊ)-10"),
+    examples: &[("टिकाऊ", "टिकाउ"), ("खाउ", "खाऊ")],
 };
 
 // Academy 3(क)(ऊ)-3, shared with explanations for accepted forms.
@@ -179,7 +190,78 @@ fn rule_final_aain_yain_hrasva(input: &str, lex: &varnavinyas_kosha::Kosha) -> O
     None
 }
 
+/// Short nouns and adjectives that the sources list by name and that share a
+/// spelling with a command once the final उ is lengthened. A dictionary match
+/// alone is not enough: बनाउ and बचाउ are headwords, but बनाऊ and बचाऊ are
+/// everyday commands.
+const SOURCE_LISTED_U_NOMINALS: &[&str] = &[
+    "घेराउ",  // PS (ञ), Notice 3(क)(इ)-3
+    "पक्राउ", // Notice 3(क)(इ)-3
+    "टिकाउ", // PS (ञ)
+    "बिकाउ", // PS (ञ), (ढ)
+    "केराउ",  // PS (ढ), Notice 3(क)(इ)-2
+    "भाउ",   // PS (ढ)
+    "दाउ",   // PS (ढ)
+];
+
+/// Short spellings of the commands that PS (म) lists with ऊ (खाऊ, गाऊ, जाऊ) and
+/// Notice 3(ग)(आ)-ओ-2 lists with ओ (जाओ, खाओ, गाओ).
+const SOURCE_LISTED_SHORT_COMMANDS: &[(&str, &str)] =
+    &[("खाउ", "खाऊ"), ("गाउ", "गाऊ"), ("जाउ", "जाऊ")];
+
+/// Non-blocking suggestions for a word that may be a command. Without the
+/// sentence, टिकाऊ can be a command or the adjective टिकाउ, and खाउ can be a
+/// short spelling of खाऊ or of खाओ.
+pub fn rule_final_u_command(input: &str) -> Option<Prakriya> {
+    if let Some(nominal) = final_u_nominal_reading(input) {
+        return SOURCE_LISTED_U_NOMINALS
+            .contains(&nominal.output.as_str())
+            .then_some(nominal);
+    }
+
+    let (negation, positive) = match input.strip_prefix('न') {
+        Some(rest) => ("न", rest),
+        None => ("", input),
+    };
+    let (_, long) = SOURCE_LISTED_SHORT_COMMANDS
+        .iter()
+        .find(|(short, _)| *short == positive)?;
+    let output = format!("{negation}{long}");
+    Some(Prakriya::corrected(
+        input,
+        &output,
+        vec![Step::new(
+            Rule::VarnaVinyasNiyam("3(क)(ऊ)-10"),
+            "आज्ञार्थक क्रियापदको अन्त्यमा उकार दीर्घ हुन्छ",
+            input,
+            &output,
+        )],
+    ))
+}
+
+/// The short noun or adjective behind a word that also reads as a command
+/// (घेराऊ → घेराउ). Callers need separate evidence, such as a case ending,
+/// before treating this as a correction.
+pub fn final_u_nominal_reading(input: &str) -> Option<Prakriya> {
+    if !is_supported_uu_command(input) {
+        return None;
+    }
+    let lex = varnavinyas_kosha::kosha();
+    final_hrasva_correction(input)
+        .filter(|p| lex.lookup(&p.output).is_some() && lex.is_correction_target(&p.output))
+        .map(|p| p.with_metadata(RuleCategory::HrasvaDirgha, DiagnosticKind::Ambiguous))
+}
+
 pub fn rule_final_hrasva_endings(input: &str) -> Option<Prakriya> {
+    // PS (म) keeps a command's final ऊ long, so the noun rules below must not
+    // claim it. This covers both 3(क)(इ)-2 (केराऊ) and 3(क)(इ)-3 (देखाऊ).
+    if is_supported_uu_command(input) {
+        return None;
+    }
+    final_hrasva_correction(input)
+}
+
+fn final_hrasva_correction(input: &str) -> Option<Prakriya> {
     let lex = varnavinyas_kosha::kosha();
     if let Some(p) = rule_final_aain_yain_hrasva(input, lex) {
         return Some(p);

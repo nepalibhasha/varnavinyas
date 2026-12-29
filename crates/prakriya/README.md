@@ -171,6 +171,19 @@ corrected using supported infinitive evidence under PS `(ब)/(भ)`; attested
 nouns/adverbs `भइ`, `पारि`, and `लेखि` retain their own meanings. The long case
 ending `लाई`, including `मलाई`, is preserved.
 
+Final ऊ is valid in commands and wishes under PS `(म)`. Forms such as `खाऊ`,
+`देखाऊ`, and `नदेखाऊ` are accepted when the stem ends in a vowel and the
+dictionary has the `-नु` or `-उनु` verb. Consonant stems (`पढऊ`) are not commands.
+Stems that change their vowel, such as `देऊ`, `लेऊ`, `होऊ`, `रोऊ`, `धोऊ`, and
+`छोऊ`, are not recognized yet. Seven of them, such as `टिकाऊ` and `घेराऊ`, also give an `Ambiguous`
+suggestion for the short noun or adjective (`टिकाउ`, `घेराउ`), because the sources
+list that short form by name. Other dictionary matches do not, so `बचाऊ` gives no
+suggestion for `बचाउ`. A plural or case ending rules out the
+command, so `घेराऊको -> घेराउको` stays an `Error`. A particle does not, and both
+parts of `पठाऊपनि` keep their spelling. The source-listed short commands `खाउ`,
+`जाउ`, and `गाउ`, and their negatives, give an `Ambiguous` suggestion for the long
+form.
+
 ### Section 3 `(ख)` Chandrabindu / Shirbindu / Panchham
 
 Owned by `src/varna_vinyasa/chandrabindu_shirbindu.rs`, `src/varna_vinyasa/chandrabindu_shirbindu/*`, and `src/varna_vinyasa/panchham.rs`.

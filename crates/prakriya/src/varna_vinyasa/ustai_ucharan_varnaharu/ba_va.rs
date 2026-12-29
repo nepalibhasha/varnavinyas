@@ -1,6 +1,7 @@
 use crate::model::prakriya::Prakriya;
 use crate::model::rule::Rule;
 use crate::model::step::Step;
+use crate::varna_vinyasa::hrasva_dirgha::is_supported_uu_command;
 use std::sync::LazyLock;
 use varnavinyas_akshar::is_matra;
 use varnavinyas_kosha::{Kosha, kosha};
@@ -120,15 +121,10 @@ pub fn rule_ba_va(input: &str) -> Option<Prakriya> {
             ));
         }
     }
-    // Subrule 2 style (क्रियापद): जाऊ/खाऊ-type -> जाओ/खाओ orthography.
-    // Keep a deterministic notice list first, then fallback to attested transform.
-    const O_VERB_FIXED: &[(&str, &str)] = &[
-        ("जाऊ", "जाओ"),
-        ("खाऊ", "खाओ"),
-        ("गाऊ", "गाओ"),
-        ("बनाऊस्", "बनाओस्"),
-        ("देऊस्", "देओस्"),
-    ];
+    // Subrule 2 (क्रियापद): बनाऊस्/देऊस् -> बनाओस्/देओस्.
+    // The Notice lists जाओ/खाओ/गाओ and PS (म) lists जाऊ/खाऊ/गाऊ. Both are
+    // valid, so neither set of commands is rewritten to the other.
+    const O_VERB_FIXED: &[(&str, &str)] = &[("बनाऊस्", "बनाओस्"), ("देऊस्", "देओस्")];
     for &(wrong, correct) in O_VERB_FIXED {
         if input == wrong {
             return Some(Prakriya::corrected(
@@ -143,7 +139,11 @@ pub fn rule_ba_va(input: &str) -> Option<Prakriya> {
             ));
         }
     }
-    if input.contains("ाउ") {
+    // A bare short command such as खाउ is handled by `rule_final_u_command`.
+    let is_short_command = input
+        .strip_suffix('उ')
+        .is_some_and(|stem| is_supported_uu_command(&format!("{stem}ऊ")));
+    if input.contains("ाउ") && !is_short_command {
         let output = input.replacen("ाउ", "ाओ", 1);
         if kosha.is_correction_target(&output) {
             return Some(Prakriya::corrected(

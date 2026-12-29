@@ -1,7 +1,9 @@
 use crate::tokenizer::is_supported_stem;
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::DiagnosticKind;
-use varnavinyas_prakriya::{Rule, RuleHit, collect_rule_hits};
+use varnavinyas_prakriya::{
+    Rule, RuleHit, collect_rule_hits, final_u_nominal_reading, is_supported_uu_command,
+};
 
 use crate::diagnostic::{
     Diagnostic, DiagnosticCategory, DiagnosticReason, choose_diagnostic_category,
@@ -150,6 +152,9 @@ pub(crate) fn check_word_impl(word: &str) -> Option<Diagnostic> {
     if is_bhayeko_colloquial_contraction(word) {
         return None;
     }
+    if is_supported_uu_command(word) {
+        return None;
+    }
     if has_known_compound_split(word, lex) || has_supported_productive_verb_form(word, lex) {
         return None;
     }
@@ -218,6 +223,25 @@ pub(crate) fn check_word_rules(word: &str) -> Option<Diagnostic> {
     }
 
     None
+}
+
+/// Short noun or adjective behind a stem that alone could be a command
+/// (घेराऊ → घेराउ). Only valid once an ending has ruled the command out.
+pub(crate) fn check_nominal_u_stem(stem: &str) -> Option<Diagnostic> {
+    let prakriya = final_u_nominal_reading(stem)?;
+    let step = prakriya.steps.first()?;
+    Some(Diagnostic {
+        evidence: crate::DiagnosticEvidence::Generalized,
+        span: (0, stem.len()),
+        incorrect: stem.to_string(),
+        correction: prakriya.output.clone(),
+        rule: step.rule,
+        explanation: step.description.clone(),
+        category: DiagnosticCategory::HrasvaDirgha,
+        kind: DiagnosticKind::Error,
+        confidence: 1.0,
+        alternate_reasons: Vec::new(),
+    })
 }
 
 pub(crate) fn alternate_reasons_from_hits(hits: &[RuleHit]) -> Vec<DiagnosticReason> {
