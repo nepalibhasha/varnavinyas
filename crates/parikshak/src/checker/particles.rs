@@ -4,13 +4,16 @@ use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
 use varnavinyas_shabda::{Origin, classify, has_supported_analysis};
 
-use crate::diagnostic::{Diagnostic, DiagnosticCategory};
+use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticReason};
 use crate::tokenizer::{AnalyzedToken, should_prefer_whole_word_over_short_nipat_split};
 
+use super::arbitration::overlaps_existing_span;
 use super::common::is_word_boundary;
 use super::padayog_rules::PADAYOG_PADABIYOG_RULES;
 
 const WORD_BOUND_NIPAT_SPLIT_TOKENS: &[&str] = &["चाहिँ", "झैँ", "नै", "पो", "नि", "त", "ल"];
+const WORD_BOUND_NIPAT_EXPLANATION: &str =
+    "शैक्षणिक व्याकरण पदवियोग (च): शब्दाश्रित निपातहरू पदवियोग गरी लेखिन्छन् ।";
 const SENTENCE_BOUND_NIPAT_REFERENCE_TOKENS: &[&str] = &[
     "अँ",
     "अरे",
@@ -167,6 +170,17 @@ fn add_word_bound_nipat_split(
             }
 
             let correction = format!("{left} {suffix}");
+            if let Some(whole_word) = missing_visarga_headword(token) {
+                push_visarga_or_split_suggestion(
+                    token,
+                    whole_word,
+                    correction,
+                    (start, end),
+                    text,
+                    diagnostics,
+                );
+                return true;
+            }
             if !push_nipat_diagnostic(
                 token,
                 correction,
@@ -175,7 +189,7 @@ fn add_word_bound_nipat_split(
                 text,
                 blocked_spans,
                 diagnostics,
-                "शैक्षणिक व्याकरण पदवियोग (च): शब्दाश्रित निपातहरू पदवियोग गरी लेखिन्छन् ।",
+                WORD_BOUND_NIPAT_EXPLANATION,
                 if matches!(suffix, "त" | "ल" | "नि") {
                     0.86
                 } else {
@@ -234,6 +248,48 @@ fn add_sentence_bound_nipat_split(
     }
 
     false
+}
+
+/// The headword left when a joined token lost its final विसर्ग (मूलत → मूलतः).
+fn missing_visarga_headword(token: &str) -> Option<String> {
+    let whole_word = format!("{token}ः");
+    let lex = kosha();
+    (lex.lookup(&whole_word).is_some() && lex.is_correction_target(&whole_word))
+        .then_some(whole_word)
+}
+
+/// नामत can be नामतः ("in name only") or नाम त (noun + particle). The token
+/// alone does not decide, so offer both and force neither. The span stays
+/// unblocked for later passes, as with other `Ambiguous` diagnostics.
+fn push_visarga_or_split_suggestion(
+    token: &str,
+    whole_word: String,
+    split: String,
+    span: (usize, usize),
+    text: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    // A firmer correction touching the span keeps it. A nearby-word guess does not.
+    if overlaps_existing_span(diagnostics, span) || !is_word_boundary(text, span.0, span.1) {
+        return;
+    }
+    diagnostics.push(Diagnostic {
+        // An exact headword plus the particle rule outranks the word pass's
+        // nearby-word guess (नियमत → नियत) in arbitration.
+        evidence: crate::DiagnosticEvidence::Generalized,
+        span,
+        incorrect: token.to_string(),
+        correction: whole_word,
+        rule: Rule::ShuddhaAshuddha("unknown"),
+        explanation: "विसर्ग छुटेको वा निपात जोडिएको हुन सक्छ; सन्दर्भअनुसार छान्नुहोस्".to_string(),
+        category: DiagnosticCategory::ShuddhaTable,
+        kind: DiagnosticKind::Ambiguous,
+        confidence: 0.72,
+        alternate_reasons: vec![
+            DiagnosticReason::new(Rule::VarnaVinyasNiyam("3(घ)"), WORD_BOUND_NIPAT_EXPLANATION)
+                .with_correction(split),
+        ],
+    });
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -323,4 +379,53 @@ fn normalize_joined_word(candidate: &str) -> Option<String> {
         return Some(format!("{base}सँग"));
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn diagnostic(text: &str, span: (usize, usize), kind: DiagnosticKind) -> Diagnostic {
+        Diagnostic {
+            evidence: crate::DiagnosticEvidence::Generalized,
+            span,
+            incorrect: text[span.0..span.1].to_string(),
+            correction: "x".to_string(),
+            rule: Rule::VarnaVinyasNiyam("3(घ)"),
+            explanation: String::new(),
+            category: DiagnosticCategory::ShuddhaTable,
+            kind,
+            confidence: 1.0,
+            alternate_reasons: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn missing_visarga_yields_to_any_firm_overlap() {
+        let text = "यो मूलत आर्थिक";
+        let start = text.find("मूलत").unwrap();
+        let token = (start, start + "मूलत".len());
+        let phrase = (0, token.1);
+        let neighbor = (token.1 + 1, text.len());
+
+        for (span, kind, offered) in [
+            (token, DiagnosticKind::Error, false),
+            (phrase, DiagnosticKind::Error, false),
+            (phrase, DiagnosticKind::Variant, false),
+            (token, DiagnosticKind::Ambiguous, true),
+            (phrase, DiagnosticKind::Ambiguous, true),
+            (neighbor, DiagnosticKind::Error, true),
+        ] {
+            let mut diagnostics = vec![diagnostic(text, span, kind)];
+            push_visarga_or_split_suggestion(
+                "मूलत",
+                "मूलतः".to_string(),
+                "मूल त".to_string(),
+                token,
+                text,
+                &mut diagnostics,
+            );
+            assert_eq!(diagnostics.len() == 2, offered, "{span:?} {kind:?}");
+        }
+    }
 }

@@ -8,7 +8,7 @@ use varnavinyas_shabda::{
     AffixAnalysis, AffixKind, StemSupport, analyze_affixes, has_supported_analysis,
 };
 
-use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence};
+use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence, DiagnosticReason};
 use crate::tokenizer::{
     AnalyzedToken, best_supported_detachment, detachment_candidates,
     should_prefer_whole_word_over_short_nipat_split, tokenize_analyzed,
@@ -140,6 +140,10 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     // while retaining rule-backed spelling corrections ahead of acceptance.
     if varnavinyas_shabda::has_supported_progressive_form(word) {
         return check_word_rules(word).map(|diag| (diag, DiagnosticPass::Word));
+    }
+
+    if let Some(diag) = check_inflected_competing_spelling(word, lex) {
+        return Some((diag, DiagnosticPass::Word));
     }
 
     // Explicit Section 4 / whole-word shuddha-table entries, or unattested
@@ -278,6 +282,52 @@ fn check_inflected_nominal_u(word: &str, lex: &varnavinyas_kosha::Kosha) -> Opti
             let diag = check_nominal_u_stem(&stem)?;
             Some(reattach_detached_diagnostic(diag, word, &detached))
         })
+}
+
+/// An ending does not settle which word was meant: पछीको can be पछिको or
+/// पक्षीको. Keep the stem's suggestion ahead of generalized whole-word rewrites,
+/// which would turn पक्षिमा into पच्छिमा. The correction table still wins.
+fn check_inflected_competing_spelling(
+    word: &str,
+    lex: &varnavinyas_kosha::Kosha,
+) -> Option<Diagnostic> {
+    if lex.contains(word) || !word.contains(['श', 'ष', 'छ']) {
+        return None;
+    }
+    let mut diag = detachment_candidates(word, lex)
+        .into_iter()
+        .find_map(|(stem, detached)| {
+            // Heuristic evidence marks the competing-spelling rule as the winner.
+            let diag = check_word_rules(&stem)
+                .filter(|diag| diag.evidence == DiagnosticEvidence::Heuristic)?;
+            Some(reattach_detached_diagnostic(diag, word, &detached))
+        })?;
+
+    let Some(whole) = check_word_rules(word) else {
+        return Some(diag);
+    };
+    let is_consonant_rewrite = matches!(
+        whole.category,
+        DiagnosticCategory::ShaShaS | DiagnosticCategory::KshaChhya
+    );
+    if whole.evidence == DiagnosticEvidence::Exact
+        || (!is_consonant_rewrite && lex.lookup(&whole.correction).is_some())
+    {
+        return None;
+    }
+    // शनकी may still be सनकी, so keep the whole-word reading as an alternate.
+    if is_consonant_rewrite
+        && diag.correction != whole.correction
+        && !diag
+            .alternate_reasons
+            .iter()
+            .any(|reason| reason.correction.as_ref() == Some(&whole.correction))
+    {
+        diag.alternate_reasons.push(
+            DiagnosticReason::new(whole.rule, whole.explanation).with_correction(whole.correction),
+        );
+    }
+    Some(diag)
 }
 
 fn exact_sorted_analyses(word: &str) -> Vec<AffixAnalysis> {
@@ -431,6 +481,12 @@ fn reattach_detached_diagnostic(mut diag: Diagnostic, word: &str, detached: &str
     diag.span = (0, word.len());
     diag.incorrect = word.to_string();
     diag.correction.push_str(detached);
+    // Alternates replace the same token, so they need the ending too.
+    for reason in &mut diag.alternate_reasons {
+        if let Some(correction) = &mut reason.correction {
+            correction.push_str(detached);
+        }
+    }
     diag
 }
 

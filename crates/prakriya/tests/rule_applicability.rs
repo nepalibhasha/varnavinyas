@@ -1,6 +1,6 @@
 use varnavinyas_prakriya::{
     DiagnosticKind, RuleCategory, collect_rule_hits, derive, final_u_nominal_reading,
-    is_supported_uu_command,
+    is_supported_uu_command, rule_competing_spelling,
 };
 
 #[test]
@@ -354,4 +354,88 @@ fn nominal_reading_carries_its_own_metadata() {
     assert_eq!(reading.kind, DiagnosticKind::Ambiguous);
     // No verb घाउनु exists, so घाऊ is not a competing command.
     assert!(final_u_nominal_reading("घाऊ").is_none());
+}
+
+const COMPETING: &str = "ortho-competing-spelling";
+
+#[test]
+fn competing_spelling_winners_are_stable() {
+    for (word, output, kind, heuristic_wins) in [
+        ("पछी", "पछि", DiagnosticKind::Ambiguous, true),
+        ("गनेश", "गणेश", DiagnosticKind::Ambiguous, true),
+        ("ईच्छा", "इच्छा", DiagnosticKind::Error, false),
+        ("शीर", "शिर", DiagnosticKind::Error, false),
+        ("शान्ती", "शान्ति", DiagnosticKind::Error, false),
+        ("शितल", "शीतल", DiagnosticKind::Error, false),
+        ("दिक्षा", "दीक्षा", DiagnosticKind::Error, false),
+        ("सुक्ष्म", "सूक्ष्म", DiagnosticKind::Error, false),
+    ] {
+        let winner = derive(word);
+        assert_eq!(winner.output, output, "{word}");
+        assert_eq!(winner.kind, kind, "{word}");
+
+        let hits = collect_rule_hits(word);
+        assert_eq!(hits[0].prakriya.output, output, "{word}");
+        assert_eq!(hits[0].kind, kind, "{word}");
+        assert_eq!(hits[0].spec_id == Some(COMPETING), heuristic_wins, "{word}");
+        // The heuristic appears only where it says something new.
+        assert_eq!(
+            hits.iter().any(|hit| hit.spec_id == Some(COMPETING)),
+            heuristic_wins,
+            "{word}: {hits:?}"
+        );
+    }
+}
+
+#[test]
+fn derive_and_collected_hits_agree_on_one_vowel_misspellings() {
+    let headwords = include_str!("../../../data/headwords.tsv");
+    let mut checked = 0;
+    for word in headwords
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split('\t').next())
+        .filter(|word| word.contains(['श', 'ष', 'छ']) && !word.contains(' '))
+        .step_by(8)
+    {
+        for (from, to) in [('ि', "ी"), ('ी', "ि"), ('ु', "ू"), ('ू', "ु"), ('ण', "न")]
+        {
+            if !word.contains(from) {
+                continue;
+            }
+            let misspelled = word.replacen(from, to, 1);
+            let winner = derive(&misspelled);
+            let hits = collect_rule_hits(&misspelled);
+            match hits.first() {
+                Some(hit) => {
+                    assert_eq!(winner.output, hit.prakriya.output, "{misspelled}");
+                    assert_eq!(winner.kind, hit.kind, "{misspelled}");
+                }
+                None => assert!(winner.is_correct, "{misspelled}"),
+            }
+            for (i, hit) in hits.iter().enumerate() {
+                assert!(
+                    hit.spec_id != Some(COMPETING)
+                        || !hits[..i].iter().any(|earlier| {
+                            earlier.kind == DiagnosticKind::Error
+                                && earlier.prakriya.output == hit.prakriya.output
+                        }),
+                    "{misspelled} repeats an error: {hits:?}"
+                );
+            }
+            checked += 1;
+        }
+    }
+    assert!(checked > 1_000, "only {checked} misspellings were checked");
+}
+
+#[test]
+fn competing_spelling_helper_is_non_blocking_when_called_directly() {
+    let hit = rule_competing_spelling("पछी").expect("पछि");
+    assert_eq!(hit.kind, DiagnosticKind::Ambiguous);
+    assert_eq!(hit.category, Some(RuleCategory::ShuddhaTable));
+    for word in ["छ", "छन्", "छैन", "हुन्छ", "गर्छ", "देश", "इक्षा", "पक्षी"]
+    {
+        assert!(rule_competing_spelling(word).is_none(), "{word}");
+    }
 }

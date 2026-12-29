@@ -56,6 +56,16 @@ pub fn derive(input: &str) -> Prakriya {
             continue;
         }
 
+        // A heuristic adds nothing to an error that already gives its output,
+        // so it must not settle the winner or suppress that error.
+        if is_heuristic(&hit)
+            && pending_fallback
+                .as_ref()
+                .is_some_and(|error| error.prakriya.output == hit.prakriya.output)
+        {
+            continue;
+        }
+
         match &pending_fallback {
             None => return hit.into_prakriya(),
             Some(fallback) => {
@@ -105,6 +115,7 @@ pub fn collect_rule_hits(input: &str) -> Vec<RuleHit> {
     }
     hits.extend(collect_pattern_rule_hits(input));
     hits.sort_by_key(|hit| hit.priority);
+    suppress_redundant_heuristics(&mut hits);
     suppress_redundant_broad_fallbacks(&mut hits);
     hits.dedup_by(rule_hits_equivalent);
     hits
@@ -120,6 +131,22 @@ fn restore_shaping_controls(prakriya: &mut Prakriya, input: &str) {
     }
 }
 
+/// Drop a heuristic whose output an earlier `Error` already gives. `hits` must be
+/// in priority order. Runs before fallback suppression, so a heuristic never
+/// removes the error it repeats.
+fn suppress_redundant_heuristics(hits: &mut Vec<RuleHit>) {
+    let mut error_outputs: Vec<String> = Vec::new();
+    hits.retain(|hit| {
+        if is_heuristic(hit) {
+            return !error_outputs.contains(&hit.prakriya.output);
+        }
+        if hit.kind == DiagnosticKind::Error {
+            error_outputs.push(hit.prakriya.output.clone());
+        }
+        true
+    });
+}
+
 fn suppress_redundant_broad_fallbacks(hits: &mut Vec<RuleHit>) {
     let preferred_outputs: Vec<String> = hits
         .iter()
@@ -132,6 +159,11 @@ fn suppress_redundant_broad_fallbacks(hits: &mut Vec<RuleHit>) {
 
 fn is_broad_fallback(hit: &RuleHit) -> bool {
     matches!(hit.spec_id, Some("hd-tadbhav"))
+}
+
+/// Rules that rest on dictionary nearness and cite no Academy subrule.
+fn is_heuristic(hit: &RuleHit) -> bool {
+    matches!(hit.spec_id, Some("ortho-competing-spelling"))
 }
 
 fn rule_hits_equivalent(a: &mut RuleHit, b: &mut RuleHit) -> bool {
@@ -450,6 +482,7 @@ mod tests {
             "hd-kosha-backed",
             // orthographic
             "ortho-chandrabindu",
+            "ortho-competing-spelling",
             "ortho-sibilant",
             "ortho-ri-kri",
             "ortho-ba-va",

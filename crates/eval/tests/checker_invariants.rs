@@ -233,7 +233,7 @@ fn print_bucket_summary(title: &str, map: &BTreeMap<(&'static str, String), Cate
     let total: usize = map.values().map(|b| b.count).sum();
     println!("\n=== {title} (total={total}) ===");
     let mut rows: Vec<_> = map.iter().collect();
-    rows.sort_by(|a, b| b.1.count.cmp(&a.1.count));
+    rows.sort_by_key(|row| std::cmp::Reverse(row.1.count));
     for ((cat, rule), bucket) in rows {
         println!(
             "  {:<14} {:<30} {:>6}  e.g. {}",

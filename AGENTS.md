@@ -25,6 +25,7 @@ This is an active Rust workspace for Nepali orthography tooling.
 
 ## Build, Test, and Development Commands
 - `cargo build --workspace` — build all workspace crates.
+- `cargo +1.85.0 check --workspace --all-targets --locked` — check minimum Rust version compatibility.
 - `cargo test --workspace -q` — run all tests (default feature sets).
 - `cargo clippy --workspace --all-targets -- -D warnings` — strict lint gate.
 - `cargo fmt --all --check` — formatting check.
@@ -50,7 +51,7 @@ This is an active Rust workspace for Nepali orthography tooling.
 Use `rg` for search, e.g. `rg "check_word" crates/parikshak`.
 
 ## Coding Style & Naming Conventions
-- Rust 2024 edition (MSRV 1.85.0, pinned in CI); keep APIs explicit and deterministic.
+- Use Rust 1.101.0 for development and CI on Edition 2024. Keep APIs explicit, deterministic, and compatible with Rust 1.85.0 (MSRV).
 - Naming: `snake_case` (functions/modules), `PascalCase` (types/enums), `SCREAMING_SNAKE_CASE` (constants).
 - Prefer small, composable modules with clear crate boundaries.
 - Keep rule citations and explanations traceable to Academy sections in diagnostics.

@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Rust 1.85.0 or later, with Cargo (required for Edition 2024).
+- Install [rustup](https://rustup.rs/). The [toolchain file](../rust-toolchain.toml) selects Rust 1.101.0 with Cargo, rustfmt, and Clippy.
 - For web builds: `wasm-pack` and `wasm-bindgen-cli`.
 - For Python bindings: `maturin`.
 
@@ -17,6 +17,7 @@ To include every crate, including bindings, use commands with `--workspace`.
 | Command | Description |
 |---------|-------------|
 | `cargo build --workspace` | Build all crates |
+| `cargo +1.85.0 check --workspace --all-targets --locked` | Check the minimum supported Rust version (MSRV) with the committed lockfile |
 | `cargo test --workspace -q` | Run all unit and integration tests |
 | `cargo fmt --all --check` | Check Rust formatting |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Check all targets; treat warnings as failures |
@@ -195,8 +196,10 @@ Keep published tags unchanged.
 
 ## Continuous Integration (CI)
 
-Rust build, test, and lint jobs use Rust 1.85.0.
-To reproduce a CI result, use that toolchain.
+Builds, tests, formatting, lint checks, and releases use Rust 1.101.0.
+The MSRV job checks all workspace crates and their targets with Rust 1.85.0.
+To run this check locally, first install the older toolchain with `rustup toolchain install 1.85.0 --profile minimal`.
+The `+1.85.0` override applies only to that Cargo command.
 
 The GitHub Actions pipeline enforces:
 
