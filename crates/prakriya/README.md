@@ -199,6 +199,13 @@ Implemented rule families:
 - `rule_ya_e` for य/ए.
 - `rule_ksha_chhya` for क्ष/छ्य.
 - `rule_gya_gyan` for ज्ञ/gya variants.
+- `rule_competing_spelling` for words where the श/ष/स or क्ष/छ rule may have changed
+  the wrong letter. When a headword is closer (one vowel length, or न for ण), it
+  gives an `Ambiguous` suggestion instead of an `Error`: `पछी -> पछि`, `गनेश -> गणेश`.
+  The rule's own word (`पक्षी`, `गनेस`) stays available as an alternate. The
+  reviewed pairs `इक्षा -> इच्छा` and `शहिद -> सहिद` stay errors, but `इक्षित` is
+  ambiguous (`ईक्षित` or `इच्छित`). The engine drops this suggestion when a
+  higher-priority `Error` already gives the same word, as in `शान्ती -> शान्ति`.
 
 Known gaps:
 

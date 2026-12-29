@@ -7,6 +7,9 @@ use crate::diagnostic::{
     Diagnostic, DiagnosticCategory, DiagnosticReason, choose_diagnostic_category,
 };
 
+/// Confidence for suggestions that rest only on a nearby dictionary word.
+const DICTIONARY_SUGGESTION_CONFIDENCE: f32 = 0.72;
+
 fn is_numeric_token(word: &str) -> bool {
     let mut saw_digit = false;
 
@@ -170,7 +173,7 @@ pub(crate) fn check_word_impl(word: &str) -> Option<Diagnostic> {
             explanation: "शब्द शब्दकोशमा भेटिएन; सम्भावित वर्तनी त्रुटि".to_string(),
             category: DiagnosticCategory::ShuddhaTable,
             kind: DiagnosticKind::Ambiguous,
-            confidence: 0.72,
+            confidence: DICTIONARY_SUGGESTION_CONFIDENCE,
             alternate_reasons: Vec::new(),
         });
     }
@@ -195,8 +198,13 @@ pub(crate) fn check_word_rules(word: &str) -> Option<Diagnostic> {
             .unwrap_or_default();
         let category = choose_diagnostic_category(prakriya.category, &rule);
 
+        let evidence = rule_hit_evidence(primary_hit);
+        let confidence = match evidence {
+            crate::DiagnosticEvidence::Heuristic => DICTIONARY_SUGGESTION_CONFIDENCE,
+            _ => 1.0,
+        };
         return Some(Diagnostic {
-            evidence: rule_hit_evidence(primary_hit),
+            evidence,
             span: (0, word.len()),
             incorrect: word.to_string(),
             correction: prakriya.output.clone(),
@@ -204,7 +212,7 @@ pub(crate) fn check_word_rules(word: &str) -> Option<Diagnostic> {
             explanation,
             category,
             kind: prakriya.kind,
-            confidence: 1.0,
+            confidence,
             alternate_reasons: alternate_reasons_from_hits(&hits),
         });
     }
@@ -238,6 +246,9 @@ fn rule_hit_evidence(hit: &RuleHit) -> crate::DiagnosticEvidence {
     use crate::DiagnosticEvidence as Evidence;
     if hit.spec_id.is_none() {
         return Evidence::Exact;
+    }
+    if hit.spec_id == Some("ortho-competing-spelling") {
+        return Evidence::Heuristic;
     }
     match hit.prakriya.steps.first().map(|step| step.rule) {
         Some(Rule::ShuddhaAshuddha(_)) => Evidence::Exact,

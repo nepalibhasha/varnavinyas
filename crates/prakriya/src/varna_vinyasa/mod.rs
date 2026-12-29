@@ -192,6 +192,10 @@ fn ga_rules() -> Vec<PatternRule> {
     vec![
         // 3(ग) उस्तै उच्चारण हुने वर्णहरू (श/ष/स, ऋ/रि, ब/व, य/ए, क्ष/छ्य, क्षे/छे) आदिको प्रयोगसम्बन्धी नियम
         PatternRule {
+            spec: ustai_ucharan_varnaharu::SPEC_COMPETING_SPELLING,
+            apply: ustai_ucharan_varnaharu::rule_competing_spelling,
+        },
+        PatternRule {
             spec: ustai_ucharan_varnaharu::SPEC_SIBILANT,
             apply: ustai_ucharan_varnaharu::rule_sibilant,
         },
