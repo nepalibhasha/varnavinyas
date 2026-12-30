@@ -32,7 +32,7 @@ mod title_name_phrases;
 mod word_level;
 
 use arbitration::{DiagnosticPass, PassCollector};
-use context::add_context_diagnostics;
+use context::{add_context_diagnostics, resolve_competing_readings};
 #[cfg(feature = "grammar-pass")]
 use grammar::add_grammar_diagnostics;
 use halanta_joiner::add_halanta_joiner_suggestions;
@@ -604,6 +604,7 @@ pub fn check_text_with_options(text: &str, options: CheckOptions) -> Vec<Diagnos
         );
     });
     collector.resolve_overlaps();
+    resolve_competing_readings(text, &tokens, &mut blocked_spans, &mut collector);
     collector.run_pass(DiagnosticPass::Context, |diagnostics| {
         add_context_diagnostics(text, &tokens, &mut blocked_spans, diagnostics);
     });

@@ -42,6 +42,13 @@ on that span.
 Competing noun/verb frames instead emit `Ambiguous` with heuristic evidence,
 do not block later diagnostics, and cannot outrank a definite correction.
 
+Reviewed adjective/command frames (`टिकाउ`/`टिकाऊ`) settle a pending word-level
+`Ambiguous` suggestion between the first overlap resolution and the `Context`
+pass. A supported adjective replaces the suggestion with one `Context` `Error`
+carrying curated-inventory evidence. A supported command removes the suggestion.
+`PassCollector::settle_ambiguous` changes only the diagnostic with that exact
+span and correction, and does nothing when a definite diagnostic overlaps it.
+
 ## Precedence
 
 The resolver encodes this precedence for padayog overlaps and duplicate

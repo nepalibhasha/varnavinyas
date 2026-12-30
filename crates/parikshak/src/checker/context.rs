@@ -7,8 +7,9 @@ use varnavinyas_vyakaran::sentence::{Sentence, TokenSpan};
 use crate::diagnostic::{Diagnostic, DiagnosticCategory};
 use crate::tokenizer::AnalyzedToken;
 
-use super::arbitration::overlaps_existing_span;
+use super::arbitration::{PassCollector, overlaps_existing_span};
 
+mod adjective_command;
 mod converb;
 
 type ContextSentence<'a> = Sentence<'a, AnalyzedToken>;
@@ -94,6 +95,56 @@ pub(crate) fn add_context_diagnostics(
             }
         }
     }
+}
+
+/// Settle word-level suggestions whose competing readings the sentence can tell
+/// apart. A supported command withdraws the suggestion, a supported adjective
+/// replaces it with an `Error`, and anything else leaves it as it was.
+pub(crate) fn resolve_competing_readings(
+    text: &str,
+    tokens: &[AnalyzedToken],
+    blocked_spans: &mut HashSet<(usize, usize)>,
+    collector: &mut PassCollector,
+) {
+    use adjective_command::{ADJECTIVE, COMMAND, Reading, adjective_diagnostic, reading};
+
+    if !text.contains(COMMAND) {
+        return;
+    }
+    for sentence in sentences(text, tokens) {
+        for idx in 0..sentence.token_count() {
+            let Some(token) = sentence.token(idx).filter(|t| t.text() == COMMAND) else {
+                continue;
+            };
+            let span = token.byte_span();
+            let replacement = match reading(text, &sentence, idx) {
+                Some(Reading::Adjective) => Some(adjective_diagnostic(text, span)),
+                Some(Reading::Command) => None,
+                None => continue,
+            };
+            let promoted = replacement.is_some();
+            if collector.settle_ambiguous(span, ADJECTIVE, replacement) && promoted {
+                blocked_spans.insert(span);
+            }
+        }
+    }
+}
+
+/// Every source character between two tokens must be horizontal whitespace:
+/// clauses, quotations, sense numbers and line breaks must never supply
+/// evidence for a neighboring construction.
+fn horizontal_gap(sentence: &ContextSentence<'_>, left: usize) -> bool {
+    let Some(gap) = sentence.gap_after(left) else {
+        return false;
+    };
+    !gap.is_empty()
+        && gap.chars().all(|ch| {
+            matches!(
+                ch,
+                ' ' | '\t' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+                    ..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
+            )
+        })
 }
 
 fn sentences<'a>(
