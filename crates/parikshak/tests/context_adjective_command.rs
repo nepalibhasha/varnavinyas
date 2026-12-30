@@ -151,3 +151,21 @@ fn each_sentence_is_decided_alone_and_other_errors_remain() {
         );
     }
 }
+
+#[test]
+fn joiners_in_the_surrounding_words_do_not_hide_the_evidence() {
+    for joiner in ['\u{200c}', '\u{200d}'] {
+        let adjective = format!("यी जुत्ता टिकाऊ छन्{joiner}।");
+        let command = format!("तिमी संसद्{joiner}लाई टिकाऊ।");
+        for options in options() {
+            let found = hits(&adjective, options);
+            assert_eq!(found.len(), 1, "{adjective:?}: {found:?}");
+            assert_eq!(found[0].kind, DiagnosticKind::Error, "{adjective:?}");
+            assert_eq!(
+                fix_all(&adjective, options),
+                adjective.replace("टिकाऊ", "टिकाउ")
+            );
+            assert!(hits(&command, options).is_empty(), "{command:?}");
+        }
+    }
+}

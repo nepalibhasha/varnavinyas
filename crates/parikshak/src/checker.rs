@@ -8,7 +8,7 @@ use varnavinyas_shabda::{
     AffixAnalysis, AffixKind, StemSupport, analyze_affixes, has_supported_analysis,
 };
 
-use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence};
+use crate::diagnostic::{Diagnostic, DiagnosticCategory, DiagnosticEvidence, DiagnosticReason};
 use crate::tokenizer::{
     AnalyzedToken, best_supported_detachment, detachment_candidates,
     should_prefer_whole_word_over_short_nipat_split, tokenize_analyzed,
@@ -38,6 +38,7 @@ use grammar::add_grammar_diagnostics;
 use halanta_joiner::add_halanta_joiner_suggestions;
 use orthography_variants::ACCEPTED_ORTHOGRAPHIC_VARIANTS;
 use padayog::{add_generalized_padayog_padabiyog_diagnostics, add_padayog_padabiyog_diagnostics};
+use particles::command_before_particles;
 use punctuation::punctuation_diagnostics;
 use style_variants::add_style_variant_diagnostics;
 use tiryak::{add_tiryak_diagnostics, check_word_tiryak};
@@ -98,23 +99,29 @@ pub fn check_word_with_options(word: &str, options: CheckOptions) -> Option<Diag
 }
 
 fn check_word_tagged(word: &str, options: CheckOptions) -> Option<(Diagnostic, DiagnosticPass)> {
-    check_word_raw(word)
-        .map(|(diag, pass)| (apply_orthography_mode(diag, options.orthography_mode), pass))
-}
-
-fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     const MAX_CHECK_WORD_CHARS: usize = 128;
     if word.is_empty() || word.chars().count() > MAX_CHECK_WORD_CHARS {
         return None;
     }
-    if let std::borrow::Cow::Owned(lookup) = varnavinyas_akshar::orthographic_lookup_form(word) {
-        return check_word_raw(&lookup).map(|(mut diagnostic, pass)| {
-            diagnostic.span = (0, word.len());
-            diagnostic.incorrect = word.to_string();
-            (diagnostic, pass)
-        });
-    }
 
+    // Every check, including the mode policy, compares the lookup form. Put
+    // the writer's ZWNJ/ZWJ back only once the result is settled.
+    let lookup = varnavinyas_akshar::orthographic_lookup_form(word);
+    let (diag, pass) = check_word_raw(&lookup)?;
+    let mut diag = apply_orthography_mode(diag, options.orthography_mode);
+    if matches!(lookup, std::borrow::Cow::Owned(_)) {
+        let restore = |text: &str| varnavinyas_akshar::restore_shaping_controls(word, text);
+        diag.span = (0, word.len());
+        diag.incorrect = word.to_string();
+        diag.correction = restore(&diag.correction);
+        for reason in &mut diag.alternate_reasons {
+            reason.correction = reason.correction.as_deref().map(restore);
+        }
+    }
+    Some((diag, pass))
+}
+
+fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
     if matches!(word, "नं" | "भाको" | "नभाको") {
         return None;
     }
@@ -135,6 +142,10 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         return check_word_rules(word).map(|diag| (diag, DiagnosticPass::Word));
     }
 
+    if let Some(diag) = check_inflected_competing_spelling(word, lex) {
+        return Some((diag, DiagnosticPass::Word));
+    }
+
     // Explicit Section 4 / whole-word shuddha-table entries, or unattested
     // tokens that a rule corrects directly to an attested headword (e.g.
     // पुस्तीका -> पुस्तिका, पत्रीका -> पत्रिका), take precedence over
@@ -146,6 +157,15 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
                 && lex.is_correction_target(&d.correction))
     }) {
         return Some((diag, DiagnosticPass::Word));
+    }
+
+    // Settle the word on the command's own spelling. Otherwise a whole-word
+    // rule below could rewrite the particle instead (पठाऊपनि -> पठाऊपनी).
+    if let Some(command) = command_before_particles(word) {
+        return check_word_rules(command).map(|diag| {
+            let diag = reattach_detached_diagnostic(diag, word, &word[command.len()..]);
+            (diag, DiagnosticPass::Word)
+        });
     }
 
     if let Some(diag) = check_inflected_nominal_u(word, lex) {
@@ -175,7 +195,9 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         if should_prefer_whole_word_over_short_nipat_split(&stem, &detached, lex) {
             return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
         }
-        if let Some(diag) = check_word_impl(&stem) {
+        if let Some(diag) =
+            check_word_impl(&stem).filter(|diag| !inflects_a_command(diag, &detached))
+        {
             return Some((
                 reattach_detached_diagnostic(diag, word, &detached),
                 DiagnosticPass::Word,
@@ -188,7 +210,8 @@ fn check_word_raw(word: &str) -> Option<(Diagnostic, DiagnosticPass)> {
         if should_prefer_whole_word_over_short_nipat_split(&stem, &detached, lex) {
             return check_word_impl(word).map(|diag| (diag, DiagnosticPass::Word));
         }
-        let Some(diag) = check_word_impl(&stem) else {
+        let Some(diag) = check_word_impl(&stem).filter(|diag| !inflects_a_command(diag, &detached))
+        else {
             continue;
         };
         let candidate = format!("{}{}", diag.correction, detached);
@@ -232,6 +255,20 @@ fn is_inflectional_suffix_stack(analysis: &AffixAnalysis) -> bool {
         })
 }
 
+fn starts_with_nominal_ending(detached: &str) -> bool {
+    CASE_MARKERS
+        .iter()
+        .chain(PLURAL_MARKERS)
+        .any(|ending| detached.starts_with(ending))
+}
+
+/// Whether a stem correction would attach हरू or a case ending to a command,
+/// as in गाउको -> गाऊको.
+fn inflects_a_command(stem: &Diagnostic, detached: &str) -> bool {
+    starts_with_nominal_ending(detached)
+        && varnavinyas_prakriya::is_supported_uu_command(&stem.correction)
+}
+
 /// Commands never take हरू or a case ending, so घेराऊको can only be the noun
 /// घेराउ even though bare घेराऊ is ambiguous.
 fn check_inflected_nominal_u(word: &str, lex: &varnavinyas_kosha::Kosha) -> Option<Diagnostic> {
@@ -240,16 +277,57 @@ fn check_inflected_nominal_u(word: &str, lex: &varnavinyas_kosha::Kosha) -> Opti
     }
     detachment_candidates(word, lex)
         .into_iter()
-        .filter(|(_, detached)| {
-            CASE_MARKERS
-                .iter()
-                .chain(PLURAL_MARKERS)
-                .any(|ending| detached.starts_with(ending))
-        })
+        .filter(|(_, detached)| starts_with_nominal_ending(detached))
         .find_map(|(stem, detached)| {
             let diag = check_nominal_u_stem(&stem)?;
             Some(reattach_detached_diagnostic(diag, word, &detached))
         })
+}
+
+/// An ending does not settle which word was meant: पछीको can be पछिको or
+/// पक्षीको. Keep the stem's suggestion ahead of generalized whole-word rewrites,
+/// which would turn पक्षिमा into पच्छिमा. The correction table still wins.
+fn check_inflected_competing_spelling(
+    word: &str,
+    lex: &varnavinyas_kosha::Kosha,
+) -> Option<Diagnostic> {
+    if lex.contains(word) || !word.contains(['श', 'ष', 'छ']) {
+        return None;
+    }
+    let mut diag = detachment_candidates(word, lex)
+        .into_iter()
+        .find_map(|(stem, detached)| {
+            // Heuristic evidence marks the competing-spelling rule as the winner.
+            let diag = check_word_rules(&stem)
+                .filter(|diag| diag.evidence == DiagnosticEvidence::Heuristic)?;
+            Some(reattach_detached_diagnostic(diag, word, &detached))
+        })?;
+
+    let Some(whole) = check_word_rules(word) else {
+        return Some(diag);
+    };
+    let is_consonant_rewrite = matches!(
+        whole.category,
+        DiagnosticCategory::ShaShaS | DiagnosticCategory::KshaChhya
+    );
+    if whole.evidence == DiagnosticEvidence::Exact
+        || (!is_consonant_rewrite && lex.lookup(&whole.correction).is_some())
+    {
+        return None;
+    }
+    // शनकी may still be सनकी, so keep the whole-word reading as an alternate.
+    if is_consonant_rewrite
+        && diag.correction != whole.correction
+        && !diag
+            .alternate_reasons
+            .iter()
+            .any(|reason| reason.correction.as_ref() == Some(&whole.correction))
+    {
+        diag.alternate_reasons.push(
+            DiagnosticReason::new(whole.rule, whole.explanation).with_correction(whole.correction),
+        );
+    }
+    Some(diag)
 }
 
 fn exact_sorted_analyses(word: &str) -> Vec<AffixAnalysis> {
@@ -403,6 +481,12 @@ fn reattach_detached_diagnostic(mut diag: Diagnostic, word: &str, detached: &str
     diag.span = (0, word.len());
     diag.incorrect = word.to_string();
     diag.correction.push_str(detached);
+    // Alternates replace the same token, so they need the ending too.
+    for reason in &mut diag.alternate_reasons {
+        if let Some(correction) = &mut reason.correction {
+            correction.push_str(detached);
+        }
+    }
     diag
 }
 

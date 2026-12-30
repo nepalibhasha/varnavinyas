@@ -2,12 +2,14 @@
 name = "varnavinyas-vyakaran"
 version = "0.1.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Morphological analysis for Nepali"
 
 [features]
 verb-evidence = ["dep:varnavinyas-kosha", "dep:varnavinyas-types"]
+sentence-evidence = ["dep:varnavinyas-kosha"]
 vyakaran-mvp = ["verb-evidence", "dep:varnavinyas-shabda"]
 
 [dependencies]

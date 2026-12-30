@@ -26,7 +26,8 @@ This quickstart will show you how to:
 
 ### Building Varnavinyas
 
-Install Rust 1.85.0 or newer, then build the workspace:
+Install [rustup](https://rustup.rs/). In this repository, rustup selects Rust 1.101.0 for development.
+The minimum supported Rust version (MSRV) is 1.85.0.
 
 ```bash
 git clone https://github.com/nepalibhasha/varnavinyas.git

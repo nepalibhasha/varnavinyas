@@ -4,10 +4,10 @@ use std::sync::LazyLock;
 use varnavinyas_kosha::{kosha, part_of_speech};
 
 use super::{
-    ContextCandidate, ContextRoleHint, DiagnosticCategory, DiagnosticKind, Rule, SentenceSpan,
+    ContextCandidate, ContextRoleHint, ContextSentence, DiagnosticCategory, DiagnosticKind, Rule,
     horizontal_gap,
 };
-use crate::{DiagnosticEvidence, tokenizer::AnalyzedToken};
+use crate::DiagnosticEvidence;
 
 const DATA: &str = include_str!("../../../../../data/rule_inventories/context_converbs.tsv");
 const SOURCE: &str = "PS-Saisanik-ह्रस्वदीर्घ-(भ)";
@@ -110,17 +110,14 @@ fn parse_phrases(field: &str) -> Vec<Vec<&str>> {
 }
 
 /// Match contiguous tokens only.
-fn phrase_matches(text: &str, tokens: &[AnalyzedToken], start: usize, words: &[&str]) -> bool {
-    let Some(slice) = tokens.get(start..start + words.len()) else {
-        return false;
-    };
-    slice
-        .iter()
-        .zip(words)
-        .all(|(token, word)| token.surface() == *word)
-        && slice
-            .windows(2)
-            .all(|pair| horizontal_gap(text, &pair[0], &pair[1]))
+fn phrase_matches(sentence: &ContextSentence<'_>, start: usize, words: &[&str]) -> bool {
+    words.iter().enumerate().all(|(offset, word)| {
+        let index = start + offset;
+        sentence
+            .token(index)
+            .is_some_and(|token| token.text() == *word)
+            && (offset == 0 || horizontal_gap(sentence, index - 1))
+    })
 }
 
 /// A reviewed object noun may carry plural and/or accusative/dative लाई.
@@ -159,15 +156,14 @@ fn inflected_object_matches(surface: &str, entry: &Entry<'_>) -> bool {
     })
 }
 
-pub(super) fn candidates(
-    text: &str,
-    tokens: &[AnalyzedToken],
-    sentence: SentenceSpan,
-) -> Vec<ContextCandidate> {
+pub(super) fn candidates(sentence: &ContextSentence<'_>) -> Vec<ContextCandidate> {
     let lex = kosha();
     let mut out = Vec::new();
-    for idx in sentence.start_token..sentence.end_token {
-        let surface = tokens[idx].surface();
+    for idx in 0..sentence.token_count() {
+        let Some(token) = sentence.token(idx) else {
+            continue;
+        };
+        let surface = token.text();
         let Some(entry) = ENTRIES.iter().find(|entry| entry.short == surface) else {
             continue;
         };
@@ -181,34 +177,32 @@ pub(super) fn candidates(
         {
             continue;
         }
-        let left_match = entry.left.iter().any(|words| {
-            idx.checked_sub(words.len()).is_some_and(|start| {
-                start >= sentence.start_token
-                    && phrase_matches(text, tokens, start, words)
-                    && horizontal_gap(text, &tokens[idx - 1], &tokens[idx])
-            })
-        }) || idx > sentence.start_token
-            && horizontal_gap(text, &tokens[idx - 1], &tokens[idx])
-            && inflected_object_matches(&tokens[idx - 1].surface(), entry);
-        let right_match = entry.right.iter().any(|words| {
-            idx + 1 + words.len() <= sentence.end_token
-                && phrase_matches(text, tokens, idx + 1, words)
-                && horizontal_gap(text, &tokens[idx], &tokens[idx + 1])
-        }) || tokens.get(idx + 1).is_some_and(|next| {
-            idx + 1 < sentence.end_token
-                && horizontal_gap(text, &tokens[idx], next)
-                && entry.right_infinitives.iter().any(|infinitive| {
-                    varnavinyas_vyakaran::verb_evidence::form_for_infinitive(
-                        &next.surface(),
-                        infinitive,
-                    )
-                    .is_some()
-                })
-        });
+        let left_match = idx > 0
+            && horizontal_gap(sentence, idx - 1)
+            && (entry.left.iter().any(|words| {
+                idx.checked_sub(words.len())
+                    .is_some_and(|start| phrase_matches(sentence, start, words))
+            }) || sentence
+                .token(idx - 1)
+                .is_some_and(|prev| inflected_object_matches(prev.text(), entry)));
+        let right_match = horizontal_gap(sentence, idx)
+            && (entry
+                .right
+                .iter()
+                .any(|words| phrase_matches(sentence, idx + 1, words))
+                || sentence.token(idx + 1).is_some_and(|next| {
+                    entry.right_infinitives.iter().any(|infinitive| {
+                        varnavinyas_vyakaran::verb_evidence::form_for_infinitive(
+                            next.text(),
+                            infinitive,
+                        )
+                        .is_some()
+                    })
+                }));
         if !left_match || !right_match {
             continue;
         }
-        let span = tokens[idx].span();
+        let span = token.byte_span();
         let ambiguous = entry.kind == DiagnosticKind::Ambiguous;
         let explanation = if ambiguous {
             format!(
@@ -223,7 +217,7 @@ pub(super) fn candidates(
         };
         out.push(ContextCandidate {
             span,
-            incorrect: text[span.0..span.1].to_owned(),
+            incorrect: surface.to_owned(),
             correction: entry.long.to_owned(),
             rule: Rule::VarnaVinyasNiyam("PS-Saisanik-ह्रस्वदीर्घ-(भ)-context-कृदन्त"),
             explanation,

@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use varnavinyas_kosha::kosha;
 use varnavinyas_prakriya::{DiagnosticKind, Rule};
+use varnavinyas_vyakaran::sentence::{Sentence, TokenSpan};
 
 use crate::diagnostic::{Diagnostic, DiagnosticCategory};
 use crate::tokenizer::AnalyzedToken;
@@ -11,10 +12,12 @@ use super::arbitration::{PassCollector, overlaps_existing_span};
 mod adjective_command;
 mod converb;
 
-#[derive(Debug, Clone, Copy)]
-struct SentenceSpan {
-    start_token: usize,
-    end_token: usize,
+type ContextSentence<'a> = Sentence<'a, AnalyzedToken>;
+
+impl TokenSpan for AnalyzedToken {
+    fn byte_span(&self) -> (usize, usize) {
+        self.span()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,8 +72,8 @@ pub(crate) fn add_context_diagnostics(
     blocked_spans: &mut HashSet<(usize, usize)>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    for sentence in sentence_spans(text, tokens) {
-        let mut candidates = sentence_context_candidates(text, tokens, sentence);
+    for sentence in sentences(text, tokens) {
+        let mut candidates = sentence_context_candidates(&sentence);
         candidates.sort_by(|a, b| {
             b.confidence
                 .total_cmp(&a.confidence)
@@ -105,16 +108,16 @@ pub(crate) fn resolve_competing_readings(
 ) {
     use adjective_command::{ADJECTIVE, COMMAND, Reading, adjective_diagnostic, reading};
 
-    if !tokens.iter().any(|token| token.surface() == COMMAND) {
+    if !text.contains(COMMAND) {
         return;
     }
-    for sentence in sentence_spans(text, tokens) {
-        for idx in sentence.start_token..sentence.end_token {
-            if tokens[idx].surface() != COMMAND {
+    for sentence in sentences(text, tokens) {
+        for idx in 0..sentence.token_count() {
+            let Some(token) = sentence.token(idx).filter(|t| t.text() == COMMAND) else {
                 continue;
-            }
-            let span = tokens[idx].span();
-            let replacement = match reading(text, tokens, sentence, idx) {
+            };
+            let span = token.byte_span();
+            let replacement = match reading(text, &sentence, idx) {
                 Some(Reading::Adjective) => Some(adjective_diagnostic(text, span)),
                 Some(Reading::Command) => None,
                 None => continue,
@@ -130,8 +133,10 @@ pub(crate) fn resolve_competing_readings(
 /// Every source character between two tokens must be horizontal whitespace:
 /// clauses, quotations, sense numbers and line breaks must never supply
 /// evidence for a neighboring construction.
-fn horizontal_gap(text: &str, left: &AnalyzedToken, right: &AnalyzedToken) -> bool {
-    let gap = &text[left.end..right.start];
+fn horizontal_gap(sentence: &ContextSentence<'_>, left: usize) -> bool {
+    let Some(gap) = sentence.gap_after(left) else {
+        return false;
+    };
     !gap.is_empty()
         && gap.chars().all(|ch| {
             matches!(
@@ -142,123 +147,61 @@ fn horizontal_gap(text: &str, left: &AnalyzedToken, right: &AnalyzedToken) -> bo
         })
 }
 
-fn sentence_spans(text: &str, tokens: &[AnalyzedToken]) -> Vec<SentenceSpan> {
-    if tokens.is_empty() {
-        return Vec::new();
-    }
-
-    let mut spans = Vec::new();
-    let mut start_token = 0;
-
-    for idx in 0..tokens.len() {
-        let gap_end = tokens.get(idx + 1).map_or(text.len(), |next| next.start);
-        if has_sentence_boundary(&text[tokens[idx].end..gap_end]) {
-            spans.push(SentenceSpan {
-                start_token,
-                end_token: idx + 1,
-            });
-            start_token = idx + 1;
-        }
-    }
-
-    if start_token < tokens.len() {
-        spans.push(SentenceSpan {
-            start_token,
-            end_token: tokens.len(),
-        });
-    }
-
-    spans
-}
-
-fn has_sentence_boundary(gap: &str) -> bool {
-    gap.chars().any(is_sentence_terminal_char)
+fn sentences<'a>(
+    text: &'a str,
+    tokens: &'a [AnalyzedToken],
+) -> impl Iterator<Item = ContextSentence<'a>> {
+    tokens
+        .chunk_by(|left, right| {
+            !text[left.end..right.start]
+                .chars()
+                .any(is_sentence_terminal_char)
+        })
+        .map(|sentence| Sentence::new(text, sentence))
 }
 
 fn is_sentence_terminal_char(ch: char) -> bool {
     matches!(ch, '।' | '.' | '!' | '?' | '؟')
 }
 
-fn sentence_context_candidates(
-    text: &str,
-    tokens: &[AnalyzedToken],
-    sentence: SentenceSpan,
-) -> Vec<ContextCandidate> {
-    let mut out = converb::candidates(text, tokens, sentence);
-
-    if let Some(candidate) = phrase_backed_final_hos_candidate(text, tokens, sentence) {
-        out.push(candidate);
-        return out;
-    }
-
-    if let Some(candidate) = structural_final_hos_candidate(text, tokens, sentence) {
+fn sentence_context_candidates(sentence: &ContextSentence<'_>) -> Vec<ContextCandidate> {
+    let mut out = converb::candidates(sentence);
+    if let Some(candidate) = final_hos_candidate(sentence) {
         out.push(candidate);
     }
-
     out
 }
 
-fn phrase_backed_final_hos_candidate(
-    text: &str,
-    tokens: &[AnalyzedToken],
-    sentence: SentenceSpan,
-) -> Option<ContextCandidate> {
-    let last_idx = sentence.end_token.checked_sub(1)?;
-    let last_surface = tokens[last_idx].surface();
-    if last_surface.as_ref() != "होस" || sentence.end_token - sentence.start_token < 2 {
+fn final_hos_candidate(sentence: &ContextSentence<'_>) -> Option<ContextCandidate> {
+    let last_idx = sentence.token_count().checked_sub(1)?;
+    let last = sentence.token(last_idx)?;
+    if last.text() != "होस" {
         return None;
     }
 
-    let prev_idx = last_idx.checked_sub(1)?;
-    let prev_surface = tokens[prev_idx].surface();
-    let phrase_candidate = format!("{prev_surface} होस्");
+    let prev = sentence.token(last_idx.checked_sub(1)?)?;
+    let phrase = format!("{} होस्", prev.text());
     let lex = kosha();
-    if !lex.contains(&phrase_candidate) && lex.lookup(&phrase_candidate).is_none() {
+    let (confidence, explanation) = if lex.contains(&phrase) || lex.lookup(&phrase).is_some() {
+        (0.97, "वाक्यको अन्त्यमा कामना/आशीर्वादसूचक प्रयोगमा 'होस्' लेखिन्छ")
+    } else if looks_like_final_predicate_context(prev.text()) {
+        (
+            0.89,
+            "वाक्यको अन्त्यमा कामना/काम्य अर्थ दिने क्रियापदमा 'होस्' लेखिन्छ",
+        )
+    } else {
         return None;
-    }
+    };
 
-    let span = (tokens[last_idx].start, tokens[last_idx].end);
     Some(ContextCandidate {
-        span,
-        incorrect: text[span.0..span.1].to_string(),
+        span: last.byte_span(),
+        incorrect: last.text().to_string(),
         correction: "होस्".to_string(),
         rule: Rule::VarnaVinyasNiyam("3(ङ)-context-होस्"),
-        explanation: "वाक्यको अन्त्यमा कामना/आशीर्वादसूचक प्रयोगमा 'होस्' लेखिन्छ".to_string(),
-        category: DiagnosticCategory::Halanta,
+        explanation: explanation.to_string(),
         kind: DiagnosticKind::Error,
-        confidence: 0.97,
-        role_hint: ContextRoleHint::FinalPredicate,
-        evidence: crate::DiagnosticEvidence::CuratedInventory,
-    })
-}
-
-fn structural_final_hos_candidate(
-    text: &str,
-    tokens: &[AnalyzedToken],
-    sentence: SentenceSpan,
-) -> Option<ContextCandidate> {
-    let last_idx = sentence.end_token.checked_sub(1)?;
-    let last_surface = tokens[last_idx].surface();
-    if last_surface.as_ref() != "होस" || sentence.end_token - sentence.start_token < 2 {
-        return None;
-    }
-
-    let prev_idx = last_idx.checked_sub(1)?;
-    let prev_surface = tokens[prev_idx].surface();
-    if !looks_like_final_predicate_context(prev_surface.as_ref()) {
-        return None;
-    }
-
-    let span = (tokens[last_idx].start, tokens[last_idx].end);
-    Some(ContextCandidate {
-        span,
-        incorrect: text[span.0..span.1].to_string(),
-        correction: "होस्".to_string(),
-        rule: Rule::VarnaVinyasNiyam("3(ङ)-context-होस्"),
-        explanation: "वाक्यको अन्त्यमा कामना/काम्य अर्थ दिने क्रियापदमा 'होस्' लेखिन्छ".to_string(),
         category: DiagnosticCategory::Halanta,
-        kind: DiagnosticKind::Error,
-        confidence: 0.89,
+        confidence,
         role_hint: ContextRoleHint::FinalPredicate,
         evidence: crate::DiagnosticEvidence::CuratedInventory,
     })
@@ -316,23 +259,64 @@ mod tests {
         let text = "नेपाल राम्रो हो। यहाँ शान्ति होस";
         let tokens = tokenize_analyzed(text);
 
-        let spans = sentence_spans(text, &tokens);
-        assert_eq!(spans.len(), 2);
-        assert_eq!(spans[0].start_token, 0);
-        assert_eq!(spans[0].end_token, 3);
-        assert_eq!(spans[1].start_token, 3);
-        assert_eq!(spans[1].end_token, 6);
+        let mut sentences = sentences(text, &tokens);
+        let first = sentences.next().unwrap();
+        let second = sentences.next().unwrap();
+        assert_eq!(first.token_count(), 3);
+        assert_eq!(second.token_count(), 3);
+        assert_eq!(first.byte_span(), Some((0, text.find('।').unwrap())));
+        assert_eq!(
+            second.byte_span(),
+            Some((text.find("यहाँ").unwrap(), text.len()))
+        );
+        assert!(first.token(3).is_none());
+        assert!(first.gap_after(2).is_none());
+        assert!(sentences.next().is_none());
+    }
+
+    #[test]
+    fn borrowed_tokens_keep_document_offsets_and_joiners() {
+        let text = "🙂 राम। संसद्‌मा\tविद्वान्‍हरू।";
+        let tokens = tokenize_analyzed(text);
+        let second = sentences(text, &tokens).nth(1).unwrap();
+        assert_eq!(second.token_count(), 2);
+        assert_eq!(second.gap_after(0), Some("\t"));
+        for (index, word) in ["संसद्‌मा", "विद्वान्‍हरू"].into_iter().enumerate()
+        {
+            let token = second.token(index).unwrap();
+            let (start, end) = token.byte_span();
+            assert_eq!(start, text.find(word).unwrap());
+            assert_eq!(token.text(), word);
+            assert_eq!(token.text().as_ptr(), text[start..end].as_ptr());
+        }
+        let readings = second.token(0).unwrap().readings();
+        assert!(
+            readings
+                .iter()
+                .any(|r| r.lemma == "संसद्" && r.suffix == Some("मा"))
+        );
+    }
+
+    #[test]
+    fn overlapping_stem_and_suffix_do_not_change_context_text() {
+        // A guessed split can count the same म in both the stem and the suffix.
+        let text = "रामा";
+        let tokens = [AnalyzedToken {
+            stem: "राम".into(),
+            suffix: Some("मा".into()),
+            start: 0,
+            end: text.len(),
+        }];
+        assert_ne!(tokens[0].surface(), text);
+        let sentence = sentences(text, &tokens).next().unwrap();
+        assert_eq!(sentence.token(0).unwrap().text(), text);
     }
 
     #[test]
     fn structural_final_hos_rejects_possessive_nominal_context() {
         let text = "उसको होस";
         let tokens = tokenize_analyzed(text);
-        let sentence = SentenceSpan {
-            start_token: 0,
-            end_token: 2,
-        };
-
-        assert!(structural_final_hos_candidate(text, &tokens, sentence).is_none());
+        let sentence = sentences(text, &tokens).next().unwrap();
+        assert!(final_hos_candidate(&sentence).is_none());
     }
 }
