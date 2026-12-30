@@ -86,9 +86,109 @@ pub fn orthographic_lookup_form(text: &str) -> std::borrow::Cow<'_, str> {
     output.map_or(Cow::Borrowed(text), Cow::Owned)
 }
 
+/// Put the writer's shaping controls back into a correction that was derived
+/// from [`orthographic_lookup_form`].
+///
+/// A control returns only where its consonant+virama survived the correction
+/// and still precedes a consonant (or still ends the word). A control whose
+/// position was rewritten is dropped. No control is ever invented.
+pub fn restore_shaping_controls(source: &str, correction: &str) -> String {
+    let std::borrow::Cow::Owned(lookup) = orthographic_lookup_form(source) else {
+        return correction.to_string();
+    };
+    let from: Vec<char> = lookup.chars().collect();
+    let to: Vec<char> = correction.chars().collect();
+    let kept = align(&from, &to);
+
+    // (index in `from` that the control precedes, control)
+    let mut controls = Vec::new();
+    let mut at = 0;
+    for ch in source.chars() {
+        if from.get(at) == Some(&ch) {
+            at += 1;
+        } else {
+            controls.push((at, ch));
+        }
+    }
+
+    let mut insert = vec![None; to.len() + 1];
+    for (at, control) in controls {
+        let (Some(consonant), Some(virama)) = (kept[at - 2], kept[at - 1]) else {
+            continue;
+        };
+        let next_ok = match to.get(virama + 1) {
+            Some(&next) => crate::is_vyanjan(next),
+            None => at == from.len(),
+        };
+        if virama == consonant + 1 && next_ok {
+            insert[virama + 1] = Some(control);
+        }
+    }
+
+    let mut output = String::with_capacity(source.len() + correction.len());
+    for (i, slot) in insert.iter().enumerate() {
+        output.extend(*slot);
+        output.extend(to.get(i));
+    }
+    output
+}
+
+/// For each `from` character, the `to` position it survives at (longest common
+/// subsequence, after trimming the shared prefix and suffix).
+///
+/// The comparison is quadratic, so a changed region longer than any real word
+/// is treated as fully rewritten.
+fn align(from: &[char], to: &[char]) -> Vec<Option<usize>> {
+    let prefix = from.iter().zip(to).take_while(|(a, b)| a == b).count();
+    let suffix = from[prefix..]
+        .iter()
+        .rev()
+        .zip(to[prefix..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    const MAX_REGION_CHARS: usize = 128;
+    let (a, b) = (
+        &from[prefix..from.len() - suffix],
+        &to[prefix..to.len() - suffix],
+    );
+
+    let mut kept: Vec<Option<usize>> = (0..prefix).map(Some).collect();
+    if a.len().max(b.len()) > MAX_REGION_CHARS {
+        kept.resize(prefix + a.len(), None);
+        kept.extend((to.len() - suffix..to.len()).map(Some));
+        return kept;
+    }
+
+    let mut lcs = vec![vec![0u16; b.len() + 1]; a.len() + 1];
+    for i in (0..a.len()).rev() {
+        for j in (0..b.len()).rev() {
+            lcs[i][j] = if a[i] == b[j] {
+                lcs[i + 1][j + 1] + 1
+            } else {
+                lcs[i + 1][j].max(lcs[i][j + 1])
+            };
+        }
+    }
+
+    let mut j = 0;
+    for (i, ch) in a.iter().enumerate() {
+        while j < b.len() && b[j] != *ch && lcs[i][j + 1] >= lcs[i + 1][j] {
+            j += 1;
+        }
+        if j < b.len() && b[j] == *ch {
+            kept.push(Some(prefix + j));
+            j += 1;
+        } else {
+            kept.push(None);
+        }
+    }
+    kept.extend((to.len() - suffix..to.len()).map(Some));
+    kept
+}
+
 #[cfg(test)]
 mod lookup_tests {
-    use super::orthographic_lookup_form;
+    use super::{orthographic_lookup_form, restore_shaping_controls};
     use std::borrow::Cow;
 
     #[test]
@@ -112,5 +212,55 @@ mod lookup_tests {
                 "{input}"
             );
         }
+    }
+
+    #[test]
+    fn restores_controls_only_where_the_cluster_survives() {
+        for control in ['\u{200c}', '\u{200d}'] {
+            // `J` marks the control's position.
+            for (source, correction, expected) in [
+                // Changes before, after, and on both sides of the control.
+                ("विद्वत्Jपरिषदको", "विद्वत्परिषद्को", "विद्वत्Jपरिषद्को"),
+                ("बिद्वत्Jपरिषद्", "विद्वत्परिषद्", "विद्वत्Jपरिषद्"),
+                ("बिद्वत्Jपरिषदको", "विद्वत्परिषद्को", "विद्वत्Jपरिषद्को"),
+                // Several controls, and one that ends the word.
+                ("विद्Jवत्Jपरिषदको", "विद्वत्परिषद्को", "विद्Jवत्Jपरिषद्को"),
+                ("बिद्वान्J", "विद्वान्", "विद्वान्J"),
+                // The consonant or halanta carrying the control was rewritten.
+                ("झण्Jडा", "झन्डा", "झन्डा"),
+                ("पुनर्Jस्थापना", "पुनःस्थापना", "पुनःस्थापना"),
+                ("क्Jरिति", "कृति", "कृति"),
+                // Nothing to restore.
+                ("राजनैतिक", "राजनीतिक", "राजनीतिक"),
+            ] {
+                let mark = |text: &str| text.replace('J', &control.to_string());
+                assert_eq!(
+                    restore_shaping_controls(&mark(source), correction),
+                    mark(expected),
+                    "{source}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn restoring_onto_the_lookup_form_returns_the_source() {
+        for source in ["गर्\u{200d}यो", "विद्\u{200c}वत्\u{200d}परिषद्", "जगत्\u{200c}"]
+        {
+            assert_eq!(
+                restore_shaping_controls(source, &orthographic_lookup_form(source)),
+                source
+            );
+        }
+    }
+
+    #[test]
+    fn very_long_rewrites_keep_controls_outside_the_changed_region() {
+        let source = format!("गर्\u{200d}यो{}", "क".repeat(5_000));
+        let correction = format!("गर्यो{}", "ख".repeat(5_000));
+        assert_eq!(
+            restore_shaping_controls(&source, &correction),
+            format!("गर्\u{200d}यो{}", "ख".repeat(5_000))
+        );
     }
 }

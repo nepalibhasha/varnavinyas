@@ -1,7 +1,8 @@
 //! Conservative verb evidence for the numbered vowel rules.
 use super::helpers::hrasva_helpers;
 use crate::{DiagnosticKind, Prakriya, Rule, RuleCategory, RuleSpec, Step};
-use varnavinyas_kosha::kosha;
+use varnavinyas_akshar::{is_matra, is_svar};
+use varnavinyas_kosha::{kosha, part_of_speech};
 
 pub const SPEC_VERB_HRASVA: RuleSpec = RuleSpec {
     id: "hd-verb-hrasva",
@@ -18,7 +19,7 @@ fn is_infinitive(word: &str) -> bool {
         && lex.is_correction_target(word)
         && lex
             .lookup(word)
-            .is_some_and(|entry| entry.pos.contains("क्रिया"))
+            .is_some_and(|entry| part_of_speech::is_verb(entry.pos))
 }
 
 pub(super) fn has_supported_infinitive(stem: &str) -> bool {
@@ -227,10 +228,25 @@ pub(super) fn is_supported_i_verb_form(word: &str) -> bool {
 }
 
 /// A long final ऊ marks a command or wish under PS (म): खाऊ, देखाऊ, नदेखाऊ.
-/// The infinitive may be -नु (खानु) or -उनु (देखाउनु).
+/// The stem must end in a vowel and its infinitive must be a dictionary verb:
+/// -उनु (देखाउनु, पिउनु), or -नु after आ (खानु).
+///
+/// Consonant stems never take an independent ऊ (पढ gives पढ, not पढऊ). Stems
+/// that change their vowel (देऊ from दिनु, धोऊ from धुनु) are not covered yet.
 pub fn is_supported_uu_command(word: &str) -> bool {
+    fn positive(stem: &str) -> bool {
+        let Some(last) = stem.chars().next_back() else {
+            return false;
+        };
+        (is_matra(last) || is_svar(last))
+            && (is_infinitive(&format!("{stem}उनु"))
+                || (matches!(last, 'ा' | 'आ') && is_infinitive(&format!("{stem}नु"))))
+    }
+    if word.contains(char::is_whitespace) {
+        return false;
+    }
     word.strip_suffix('ऊ')
-        .is_some_and(has_active_or_negated_infinitive)
+        .is_some_and(|stem| positive(stem) || stem.strip_prefix('न').is_some_and(positive))
 }
 
 pub const SPEC_FINAL_I_VERB_DIRGHA: RuleSpec = RuleSpec {
@@ -251,10 +267,9 @@ pub fn rule_final_i_verb_dirgha(input: &str) -> Option<Prakriya> {
     }
     let output = if let Some(stem) = input.strip_suffix('ि') {
         format!("{stem}ी")
-    } else if let Some(stem) = input.strip_suffix('इ') {
-        format!("{stem}ई")
     } else {
-        return None;
+        let stem = input.strip_suffix('इ')?;
+        format!("{stem}ई")
     };
     if !lex.is_correction_target(&output) || !is_supported_i_verb_form(&output) {
         return None;

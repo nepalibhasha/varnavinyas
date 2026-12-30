@@ -23,6 +23,10 @@ The crate defines:
 
 ## Current Implementations
 
+- `sentence::Sentence` borrows the original document and a slice of tokens
+  for one sentence. Enable `sentence-evidence` to use it independently of
+  `vyakaran-mvp`. The caller supplies the boundaries and implements
+  `TokenSpan` with UTF-8 byte offsets into the document.
 - `StubAnalyzer` -> explicit placeholder that returns `NotImplemented`
 - `RuleBasedAnalyzer` -> feature-gated MVP implementation
 - `verb_evidence::form_for_infinitive` -> lightweight, lexically supported
@@ -33,31 +37,39 @@ The crate defines:
   This is evidence for a possible reading, not a unique sentence role,
   gender/agreement decision or spelling correction.
 
-- `sentence::SentenceReadings` -> possible readings for each word of one
-  sentence, behind the same `verb-evidence` feature. See below.
+## Sentence evidence
 
-### Sentence readings
+Token indices start at zero in each sentence. Token spans keep the original
+document offsets. The sentence view reads the original spelling, including
+explicit joiners, and exposes the text between adjacent tokens.
 
-`SentenceReadings::new` takes tokens that borrow the source text and carry byte
-spans. The caller tokenizes the text and limits the tokens to one sentence. Each
-word keeps every supported `Reading`: a word class, lemma, verb form, case and
-number.
+Call `TokenInput::readings()` only when a rule needs lexical evidence.
+For example, `मलाई` has both a noun reading and a possible pronoun reading
+with lemma `म` and suffix `लाई`. The marker alone leaves the case open.
+In `किताबहरूमा`, the suffix supports plural number and locative case.
 
-- Competing readings are all kept. `मलाई` is the noun "cream" and the pronoun
-  `म` with `लाई`.
-- A word without evidence has no readings. `is_unknown()` reports this.
-- `Support::EndingOnly` marks a stem that is not in the dictionary, such as the
-  name in `दीपेशलाई`.
-- The case table labels `लाई` as `Dative`, although it also marks direct
-  objects. `may_be_object()` covers both uses.
+Readings cover:
 
-The module does not choose a reading, find phrases or clauses, or suggest
-spellings. `parikshak` combines the readings with its own reviewed frames; the
-first use is the `टिकाउ`/`टिकाऊ` check. Only the reviewed regular `आउनु` endings,
-commands in `-ऊ` and infinitives give verb readings, so many finite verbs are
-still unknown.
+- dictionary parts of speech
+- a single plural marker, case marker, or both in that order
+- finite forms of हुनु, as `PartOfSpeech::Copula`, from an explicit list
+- reviewed regular आउनु inflections, commands in -ऊ and infinitives, with a
+  `VerbForm`
 
-## Example
+Competing readings are all kept. `Support::EndingOnly` marks a stem that is not
+a dictionary headword, such as the name in `दीपेशलाई`. It is used only when
+nothing else explains the word, and never for digits, other scripts or repeated
+plurals. A headword such as `सलाई` ("matches") is not split into a one-syllable
+noun and `लाई`. `Reading::is_object_marked()` reports `लाई`, which marks both
+direct and indirect objects.
+
+ZWNJ/ZWJ after a halanta do not affect the readings and stay in the source span.
+Unknown forms and tokens longer than 128 characters return no readings. An empty
+result says nothing about spelling correctness, so do not treat it as evidence
+against a reading. Many finite verbs are still unknown. The caller decides how to
+use competing readings.
+
+## Analyzer example
 
 ```rust
 use varnavinyas_vyakaran::{MorphAnalyzer, StubAnalyzer};
@@ -71,7 +83,7 @@ That example shows the current state honestly: the abstraction is in place, but 
 
 ## Used By
 
-- always-on contextual verb evidence and optional grammar-pass logic in
+- always-on sentence and verb evidence and optional grammar-pass logic in
   `varnavinyas-parikshak`
 - future deeper linguistic analysis paths
 

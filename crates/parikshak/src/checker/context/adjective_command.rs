@@ -5,13 +5,16 @@
 //! final ऊ long, so a written टिकाऊ is either a correct command or a misspelled
 //! adjective. Only bounded frames decide; every other sentence keeps the
 //! word-level suggestion, which Fix All skips.
+use std::borrow::Cow;
+
+use varnavinyas_akshar::orthographic_lookup_form;
 use varnavinyas_vyakaran::{
-    sentence::{SentenceReadings, WordClass},
+    sentence::{PartOfSpeech, Reading as TokenReading},
     verb_evidence::VerbForm,
 };
 
-use super::{DiagnosticCategory, DiagnosticKind, Rule, SentenceSpan, horizontal_gap};
-use crate::{Diagnostic, DiagnosticEvidence, tokenizer::AnalyzedToken};
+use super::{ContextSentence, DiagnosticCategory, DiagnosticKind, Rule, horizontal_gap};
+use crate::{Diagnostic, DiagnosticEvidence};
 
 pub(super) const COMMAND: &str = "टिकाऊ";
 pub(super) const ADJECTIVE: &str = "टिकाउ";
@@ -41,74 +44,83 @@ pub(super) enum Reading {
     Command,
 }
 
-/// The reading that the clause around token `idx` supports, if any. `readings`
-/// covers exactly the tokens of `sentence`.
-pub(super) fn reading(
-    text: &str,
-    tokens: &[AnalyzedToken],
-    sentence: SentenceSpan,
-    readings: &SentenceReadings<'_>,
-    idx: usize,
-) -> Option<Reading> {
-    let word = |token: usize| &readings.tokens[token - sentence.start_token];
+/// The reading that the clause around token `idx` supports, if any.
+pub(super) fn reading(text: &str, sentence: &ContextSentence<'_>, idx: usize) -> Option<Reading> {
     // Both frames need a word directly before टिकाऊ. A quotation mark, comma
     // or line break in between means the evidence is not from this clause.
-    let previous = previous_in_clause(text, tokens, sentence, idx)?;
-    if NAME_CUES.contains(&tokens[previous].surface().as_ref()) {
+    let previous = previous_in_clause(sentence, idx)?;
+    let previous_word = word(sentence, previous)?;
+    if NAME_CUES.contains(&previous_word.as_ref()) {
         return None;
     }
 
-    let object = word(previous).may_be_object();
+    let previous_readings = sentence.token(previous)?.readings();
+    let object = previous_readings.iter().any(TokenReading::is_object_marked);
 
     // [subject] टिकाऊ छ। A copula cannot follow a command in its own clause.
+    // A word in लाई that nothing explains may still be an object, so missing
+    // evidence does not count for the adjective.
     let copula = idx + 1;
-    if copula < sentence.end_token
-        && horizontal_gap(text, &tokens[idx], &tokens[copula])
-        && word(copula).may_be(WordClass::Copula)
-        && clause_end(text, tokens, copula).is_some()
+    if horizontal_gap(sentence, idx)
+        && clause_end(text, sentence, copula).is_some()
+        && has_reading(sentence, copula, |r| r.part == PartOfSpeech::Copula)
         && !object
+        && !(previous_readings.is_empty() && previous_word.ends_with("लाई"))
     {
         return Some(Reading::Adjective);
     }
 
     // [object]लाई टिकाऊ।  /  पाँच वर्ष टिकाऊ।  /  [object]लाई पाँच वर्ष टिकाऊ।
     // A question is not a command.
-    if word(idx).may_be_verb_form(VerbForm::Imperative)
-        && clause_end(text, tokens, idx).is_some_and(|mark| mark != Some('?'))
-        && (object || is_duration(text, tokens, sentence, previous))
+    if clause_end(text, sentence, idx).is_some_and(|mark| mark != Some('?'))
+        && (object || is_duration(sentence, previous))
+        && has_reading(sentence, idx, |r| r.verb_form == Some(VerbForm::Imperative))
     {
         return Some(Reading::Command);
     }
     None
 }
 
-fn previous_in_clause(
-    text: &str,
-    tokens: &[AnalyzedToken],
-    sentence: SentenceSpan,
+/// Whether some reading of the token matches. Other readings may compete.
+fn has_reading(
+    sentence: &ContextSentence<'_>,
     idx: usize,
-) -> Option<usize> {
-    let previous = idx.checked_sub(1)?;
-    (previous >= sentence.start_token && horizontal_gap(text, &tokens[previous], &tokens[idx]))
-        .then_some(previous)
+    matches: impl Fn(&TokenReading<'_>) -> bool,
+) -> bool {
+    sentence
+        .token(idx)
+        .is_some_and(|token| token.readings().iter().any(matches))
 }
 
-fn is_duration(text: &str, tokens: &[AnalyzedToken], sentence: SentenceSpan, unit: usize) -> bool {
-    DURATION_UNITS.contains(&tokens[unit].surface().as_ref())
-        && previous_in_clause(text, tokens, sentence, unit).is_some_and(|quantity| {
-            let quantity = tokens[quantity].surface();
-            QUANTITIES.contains(&quantity.as_ref()) || quantity.chars().all(char::is_numeric)
-        })
+/// The word without ZWNJ/ZWJ, which do not change what it is evidence for.
+fn word<'a>(sentence: &ContextSentence<'a>, idx: usize) -> Option<Cow<'a, str>> {
+    Some(orthographic_lookup_form(sentence.token(idx)?.text()))
+}
+
+fn previous_in_clause(sentence: &ContextSentence<'_>, idx: usize) -> Option<usize> {
+    idx.checked_sub(1)
+        .filter(|&previous| horizontal_gap(sentence, previous))
+}
+
+fn is_duration(sentence: &ContextSentence<'_>, unit: usize) -> bool {
+    word(sentence, unit).is_some_and(|unit| DURATION_UNITS.contains(&unit.as_ref()))
+        && previous_in_clause(sentence, unit)
+            .and_then(|quantity| word(sentence, quantity))
+            .is_some_and(|quantity| {
+                QUANTITIES.contains(&quantity.as_ref()) || quantity.chars().all(char::is_numeric)
+            })
 }
 
 /// Whether the clause ends right after token `idx`, and with which mark.
 /// `Some(None)` is the end of the text or line; `None` means it continues.
-fn clause_end(text: &str, tokens: &[AnalyzedToken], idx: usize) -> Option<Option<char>> {
-    let rest_end = tokens.get(idx + 1).map_or(text.len(), |next| next.start);
-    let gap = &text[tokens[idx].end..rest_end];
-    match gap.chars().find(|ch| !ch.is_whitespace() || *ch == '\n') {
-        None if idx + 1 == tokens.len() => Some(None),
-        Some('\n') => Some(None),
+/// The mark can lie outside the sentence view, so read it from the document.
+fn clause_end(text: &str, sentence: &ContextSentence<'_>, idx: usize) -> Option<Option<char>> {
+    let (_, end) = sentence.token(idx)?.byte_span();
+    match text[end..]
+        .chars()
+        .find(|ch| !ch.is_whitespace() || *ch == '\n')
+    {
+        None | Some('\n') => Some(None),
         Some(mark @ ('।' | '.' | '!' | '?' | ',' | ';')) => Some(Some(mark)),
         _ => None,
     }

@@ -52,6 +52,7 @@ fn a_following_copula_supports_the_adjective() {
         "यो जुत्ता टिकाऊ छ, त्यो सस्तो छ।",
         "यो जुत्ता पाँच वर्ष टिकाऊ हुन्छ।",
         "यो जुत्ता टिकाऊ छ",
+        "नयाँ सलाई टिकाऊ छ।",
     ] {
         for options in options() {
             let found = hits(text, options);
@@ -76,6 +77,10 @@ fn an_object_or_duration_supports_the_command() {
         "यो सरकार पाँच वर्ष टिकाऊ।",
         "यो सरकार ५ वर्ष टिकाऊ।",
         "तिमी यसलाई टिकाऊ।",
+        // The dictionary labels उनी, सबै and राजु as adjectives.
+        "तिमी उनीहरूलाई टिकाऊ।",
+        "तिमी सबैलाई टिकाऊ।",
+        "तिमी राजुलाई टिकाऊ।",
         // Names are often missing from the dictionary.
         "तिमी दीपेशलाई टिकाऊ।",
         "यस सम्बन्धलाई धेरै वर्ष टिकाऊ!",
@@ -102,6 +107,15 @@ fn unresolved_sentences_keep_one_non_blocking_suggestion() {
         // छ can also be the numeral six.
         "यो जुत्ता टिकाऊ छ महिना।",
         "यसलाई टिकाऊ छ।",
+        "उनीहरूलाई टिकाऊ छ।",
+        "सबैलाई टिकाऊ छ।",
+        "राजुलाई टिकाऊ छ।",
+        "दीपेशलाई टिकाऊ छ।",
+        // मलाई is "cream" or "to me".
+        "मलाई टिकाऊ छ।",
+        // An unexplained लाई is neither an object nor evidence against one.
+        "१२३लाई टिकाऊ।",
+        "१२३लाई टिकाऊ छ।",
         // सलाई ("matches") only looks like an object with लाई.
         "यो सलाई टिकाऊ।",
         // Evidence from another sentence, clause, line or quotation.
@@ -153,5 +167,23 @@ fn each_sentence_is_decided_alone_and_other_errors_remain() {
             fix_all(text, options),
             "हामी यसलाई टिकाऊ। यो जुत्ता टिकाउ छ। टिकाऊ।"
         );
+    }
+}
+
+#[test]
+fn joiners_in_the_surrounding_words_do_not_hide_the_evidence() {
+    for joiner in ['\u{200c}', '\u{200d}'] {
+        let adjective = format!("यी जुत्ता टिकाऊ छन्{joiner}।");
+        let command = format!("तिमी संसद्{joiner}लाई टिकाऊ।");
+        for options in options() {
+            let found = hits(&adjective, options);
+            assert_eq!(found.len(), 1, "{adjective:?}: {found:?}");
+            assert_eq!(found[0].kind, DiagnosticKind::Error, "{adjective:?}");
+            assert_eq!(
+                fix_all(&adjective, options),
+                adjective.replace("टिकाऊ", "टिकाउ")
+            );
+            assert!(hits(&command, options).is_empty(), "{command:?}");
+        }
     }
 }

@@ -23,6 +23,7 @@ pub use varna_vinyasa::hrasva_dirgha::{
     PS_ABBREVIATION_DOTTED_EXPLANATION, PS_ABBREVIATION_RULE_CODE, final_u_nominal_reading,
     is_joined_abbreviation_variant, is_supported_uu_command, normalize_dotted_abbreviation,
 };
+pub use varna_vinyasa::ustai_ucharan_varnaharu::rule_competing_spelling;
 
 /// Error type for prakriya operations.
 #[derive(Debug, thiserror::Error)]
