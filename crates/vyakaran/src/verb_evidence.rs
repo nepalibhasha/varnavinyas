@@ -15,6 +15,8 @@ pub enum VerbForm {
     Participle,
     Infinitive,
     Converb,
+    /// PS (म): a command keeps its final ऊ long (खाऊ, देखाऊ).
+    Imperative,
 }
 
 struct Ending<'a> {
@@ -81,6 +83,55 @@ pub fn form_for_infinitive(surface: &str, infinitive: &str) -> Option<VerbForm> 
             .map(|ending| ending.form)
     };
     positive(surface).or_else(|| surface.strip_prefix('न').and_then(positive))
+}
+
+/// Every dictionary verb that `surface` may be a reviewed form of, with one
+/// optional negative न prefix. Covers the regular आउनु endings, commands in -ऊ
+/// and infinitives.
+#[cfg(feature = "sentence-evidence")]
+pub(crate) fn readings(surface: &str) -> Vec<(&'static str, VerbForm)> {
+    let lex = kosha();
+    let mut out = Vec::new();
+    for word in [Some(surface), surface.strip_prefix('न')]
+        .into_iter()
+        .flatten()
+    {
+        let regular = ENDINGS.iter().filter_map(|ending| {
+            let stem = word.strip_suffix(ending.suffix)?;
+            Some((format!("{stem}ाउनु"), ending.form))
+        });
+        let infinitive = word
+            .ends_with("नु")
+            .then(|| (word.to_owned(), VerbForm::Infinitive));
+        for (lemma, form) in regular.chain(command_lemmas(word)).chain(infinitive) {
+            let Some(entry) = lex
+                .lookup(&lemma)
+                .filter(|entry| part_of_speech::is_verb(entry.pos))
+            else {
+                continue;
+            };
+            if lex.is_correction_target(&lemma) && !out.contains(&(entry.word, form)) {
+                out.push((entry.word, form));
+            }
+        }
+    }
+    out
+}
+
+/// Infinitives that a command in -ऊ may come from: देखाऊ from देखाउनु, and खाऊ
+/// from खानु. Only a stem ending in a vowel takes ऊ, so पढऊ has none.
+#[cfg(feature = "sentence-evidence")]
+fn command_lemmas(word: &str) -> impl Iterator<Item = (String, VerbForm)> {
+    use varnavinyas_akshar::{is_matra, is_svar};
+
+    let stem = word.strip_suffix('ऊ').unwrap_or_default();
+    let last = stem.chars().next_back();
+    let vowel = last.is_some_and(|ch| is_matra(ch) || is_svar(ch));
+    let long_a = matches!(last, Some('ा' | 'आ'));
+    [("उनु", vowel), ("नु", long_a)]
+        .into_iter()
+        .filter(|&(_, applies)| applies)
+        .map(move |(ending, _)| (format!("{stem}{ending}"), VerbForm::Imperative))
 }
 
 #[cfg(test)]

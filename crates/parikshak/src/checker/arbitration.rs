@@ -89,6 +89,32 @@ impl PassCollector {
         resolve_tagged_overlaps(&mut self.diagnostics, &mut self.passes);
     }
 
+    /// Replace the `Ambiguous` diagnostic for this span and correction with the
+    /// decision that sentence context supports: `Some` promotes a reading and
+    /// `None` accepts the text as written. Returns false, changing nothing, when
+    /// no such suggestion is pending or a definite diagnostic covers the span.
+    pub(super) fn settle_ambiguous(
+        &mut self,
+        span: (usize, usize),
+        correction: &str,
+        decision: Option<Diagnostic>,
+    ) -> bool {
+        if overlaps_existing_span(&self.diagnostics, span) {
+            return false;
+        }
+        let Some(idx) = self.diagnostics.iter().position(|d| {
+            d.span == span && d.correction == correction && d.kind == DiagnosticKind::Ambiguous
+        }) else {
+            return false;
+        };
+        self.diagnostics.remove(idx);
+        self.passes.remove(idx);
+        if let Some(diagnostic) = decision {
+            self.push(DiagnosticPass::Context, diagnostic);
+        }
+        true
+    }
+
     pub(super) fn into_diagnostics(self) -> Vec<Diagnostic> {
         self.diagnostics
     }

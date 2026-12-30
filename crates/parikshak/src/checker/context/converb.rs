@@ -5,6 +5,7 @@ use varnavinyas_kosha::{kosha, part_of_speech};
 
 use super::{
     ContextCandidate, ContextRoleHint, ContextSentence, DiagnosticCategory, DiagnosticKind, Rule,
+    horizontal_gap,
 };
 use crate::DiagnosticEvidence;
 
@@ -108,9 +109,7 @@ fn parse_phrases(field: &str) -> Vec<Vec<&str>> {
         .collect()
 }
 
-/// Match contiguous tokens only. Every intervening source character must be
-/// horizontal whitespace: clauses, quotations, sense numbers and line breaks
-/// must never supply evidence for a neighboring construction.
+/// Match contiguous tokens only.
 fn phrase_matches(sentence: &ContextSentence<'_>, start: usize, words: &[&str]) -> bool {
     words.iter().enumerate().all(|(offset, word)| {
         let index = start + offset;
@@ -119,20 +118,6 @@ fn phrase_matches(sentence: &ContextSentence<'_>, start: usize, words: &[&str]) 
             .is_some_and(|token| token.text() == *word)
             && (offset == 0 || horizontal_gap(sentence, index - 1))
     })
-}
-
-fn horizontal_gap(sentence: &ContextSentence<'_>, left: usize) -> bool {
-    let Some(gap) = sentence.gap_after(left) else {
-        return false;
-    };
-    !gap.is_empty()
-        && gap.chars().all(|ch| {
-            matches!(
-                ch,
-                ' ' | '\t' | '\u{a0}' | '\u{1680}' | '\u{2000}'
-                    ..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
-            )
-        })
 }
 
 /// A reviewed object noun may carry plural and/or accusative/dative लाई.

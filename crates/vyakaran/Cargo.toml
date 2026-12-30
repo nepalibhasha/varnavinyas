@@ -9,11 +9,12 @@ description = "Morphological analysis for Nepali"
 
 [features]
 verb-evidence = ["dep:varnavinyas-kosha", "dep:varnavinyas-types"]
-sentence-evidence = ["dep:varnavinyas-kosha"]
+sentence-evidence = ["verb-evidence", "dep:varnavinyas-akshar"]
 vyakaran-mvp = ["verb-evidence", "dep:varnavinyas-shabda"]
 
 [dependencies]
 thiserror = { workspace = true }
+varnavinyas-akshar = { workspace = true, optional = true }
 varnavinyas-kosha = { workspace = true, optional = true }
 varnavinyas-shabda = { workspace = true, optional = true }
 varnavinyas-types = { workspace = true, optional = true }

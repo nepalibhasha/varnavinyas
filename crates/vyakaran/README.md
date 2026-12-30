@@ -48,10 +48,26 @@ For example, `मलाई` has both a noun reading and a possible pronoun readi
 with lemma `म` and suffix `लाई`. The marker alone leaves the case open.
 In `किताबहरूमा`, the suffix supports plural number and locative case.
 
-Readings currently cover dictionary parts of speech and a single plural
-marker, case marker, or both in that order. Unknown forms and tokens longer
-than 128 characters return no readings. An empty result says nothing about
-spelling correctness. The caller decides how to use competing readings.
+Readings cover:
+
+- dictionary parts of speech
+- a single plural marker, case marker, or both in that order
+- finite forms of हुनु, as `PartOfSpeech::Copula`, from an explicit list
+- reviewed regular आउनु inflections, commands in -ऊ and infinitives, with a
+  `VerbForm`
+
+Competing readings are all kept. `Support::EndingOnly` marks a stem that is not
+a dictionary headword, such as the name in `दीपेशलाई`. It is used only when
+nothing else explains the word, and never for digits, other scripts or repeated
+plurals. A headword such as `सलाई` ("matches") is not split into a one-syllable
+noun and `लाई`. `Reading::is_object_marked()` reports `लाई`, which marks both
+direct and indirect objects.
+
+ZWNJ/ZWJ after a halanta do not affect the readings and stay in the source span.
+Unknown forms and tokens longer than 128 characters return no readings. An empty
+result says nothing about spelling correctness, so do not treat it as evidence
+against a reading. Many finite verbs are still unknown. The caller decides how to
+use competing readings.
 
 ## Analyzer example
 

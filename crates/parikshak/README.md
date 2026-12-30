@@ -151,6 +151,35 @@ provenance, including dictionary entries whose POS metadata is missing.
 It does not reinterpret genitives (`पत्रको`, `तिम्रा`), locatives or arbitrary
 suffix stacks as objects. Diagnostic spans still cover only `लेखि`.
 
+### Contextual adjective or command: `टिकाउ` / `टिकाऊ`
+
+A written `टिकाऊ` is either a correct command (PS `(म)`) or a misspelling of the
+adjective `टिकाउ` (PS `(ञ)`). The word check cannot tell, so it offers a
+non-blocking suggestion. `src/checker/context/adjective_command.rs` settles it
+when the same clause supports one reading:
+
+| Evidence | Example | Result |
+| --- | --- | --- |
+| A copula follows and ends the clause | `यो जुत्ता टिकाऊ छ।` | `Error` → `टिकाउ` |
+| An object with `लाई` precedes, and `टिकाऊ` ends the clause | `तिमी यसलाई टिकाऊ।` | Accepted |
+| A counted duration precedes, and `टिकाऊ` ends the clause | `यो सरकार पाँच वर्ष टिकाऊ।` | Accepted |
+| Anything else | `टिकाऊ`, `यो टिकाऊ जुत्ता हो।` | Suggestion stays; Fix All skips it |
+
+Evidence never crosses punctuation, quotation marks, line breaks or sentences.
+A word such as `नाम` or `श्री` directly before `टिकाऊ` marks a possible name and
+leaves the suggestion alone. Copula, command and object evidence comes from
+`TokenInput::readings()` in `vyakaran`; this module owns the frames. A word in
+`लाई` without any reading does not count as evidence for the adjective. The
+decision runs in both orthography modes and
+does not need `grammar-pass` or the runtime grammar flag.
+
+Still unresolved:
+
+- Adjectives before a noun (`टिकाऊ जुत्ता`), and predicates without a copula.
+- The short spelling in a command (`यसलाई टिकाउ।`), which is accepted as written.
+- Other pairs: `बिकाउ`/`बिकाऊ`, `पछि`/`पक्षी`, `नाम त`/`नामतः` and
+  `मूल त`/`मूलतः`. Each needs its own reviewed evidence.
+
 ### Section 3 `(घ)` Padayog / Padabiyog
 
 Owned by:
